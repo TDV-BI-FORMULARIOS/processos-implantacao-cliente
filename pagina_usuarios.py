@@ -16,8 +16,9 @@ import streamlit as st
 
 import acesso
 import banco
+import visual
 from comum import garantir_colunas, guardar_msg, mostrar_erros, render_msg, texto
-from estilo import bloco_usuario_lateral, cabecalho_tela, linha_cartoes, titulo_secao
+from estilo import bloco_usuario_lateral, linha_cartoes, titulo_secao
 
 DOMINIO = "@dellavolpe.com.br"
 COLUNAS = ["id", "email", "nome", "area", "controle", "criado_em", "criado_por"]
@@ -25,10 +26,9 @@ MSG = "us_msg"
 
 
 def tela(usuario: dict) -> None:
-    cabecalho_tela("👥 USUÁRIOS",
-                   "Quem preenche a ATA em cada setor. A pessoa entra com a conta Microsoft da empresa.",
-                   "usuarios")
     bloco_usuario_lateral(usuario)
+    visual.cabecalho("Usuários", "Quem preenche a ATA em cada setor. A pessoa entra com a conta Microsoft "
+                     "da empresa.", key="voltar_usuarios")
     render_msg(MSG)
     setores = acesso.admin_de()
     if not setores:
@@ -36,7 +36,7 @@ def tela(usuario: dict) -> None:
         return
 
     c1, _ = st.columns([1.5, 3])
-    setor = c1.selectbox("SETOR", setores, key="us_setor", disabled=len(setores) == 1)
+    setor = c1.selectbox("Setor", setores, key="us_setor", disabled=len(setores) == 1)
     equipe = carregar()
     equipe = equipe[equipe["area"] == setor].sort_values("nome", key=lambda s: s.fillna("").str.casefold())
 
@@ -77,19 +77,19 @@ def pode_mexer(setor: str) -> bool:
 
 def adicionar(setor: str, equipe: pd.DataFrame, usuario: dict) -> None:
     v = st.session_state.setdefault("us_v", 0)  # avança a cada inclusão: limpa os campos
-    titulo_secao("➕ Adicionar pessoa",
+    titulo_secao("Adicionar pessoa",
                  f"Ela passa a preencher as linhas de {setor} e a aparecer como opção de responsável.")
     c1, c2, c3 = st.columns([2, 2, 1])
     with c1:
-        nome = st.text_input("NOME", key=f"us_nome_{v}",
+        nome = st.text_input("Nome", key=f"us_nome_{v}",
                              help="Como vai aparecer no RESPONSÁVEL dos itens.")
     with c2:
-        email = st.text_input("E-MAIL", key=f"us_email_{v}", placeholder=f"nome.sobrenome{DOMINIO}",
+        email = st.text_input("E-mail", key=f"us_email_{v}", placeholder=f"nome.sobrenome{DOMINIO}",
                               help=f"Pode digitar só o começo: o {DOMINIO} entra sozinho.")
     with c3:
-        controle = st.selectbox("CONTROLE", acesso.CONTROLES, key=f"us_controle_{v}",
+        controle = st.selectbox("Controle", acesso.CONTROLES, key=f"us_controle_{v}",
                                 help="Usuario: preenche a ATA. Admin: também cadastra a equipe do setor.")
-    if not st.button("➕ Adicionar à equipe", type="primary", key=f"us_add_{v}"):
+    if not st.button("Adicionar à equipe", type="primary", key=f"us_add_{v}"):
         return
 
     email = email_digitado(email)
@@ -141,8 +141,8 @@ def lista_equipe(setor: str, equipe: pd.DataFrame, usuario: dict) -> None:
     evento = st.dataframe(
         tabela, key=f"us_tabela_{setor}_{versao}", on_select="rerun", selection_mode="single-row",
         hide_index=True, width="stretch",
-        column_config={"nome": "NOME", "email": "E-MAIL", "controle": "CONTROLE",
-                       "criado_em": "CADASTRADO EM", "criado_por": "CADASTRADO POR"},
+        column_config={"nome": "Nome", "email": "E-mail", "controle": "Controle",
+                       "criado_em": "Cadastrado em", "criado_por": "Cadastrado por"},
     )
     linhas = evento.selection.rows
     if linhas:
@@ -161,16 +161,16 @@ def editar(reg: pd.Series, usuario: dict) -> None:
 
     c1, c2, _ = st.columns([2, 1, 2])
     with c1:
-        nome = st.text_input("NOME", value=texto(reg["nome"]) or "", key=f"{k}_nome",
+        nome = st.text_input("Nome", value=texto(reg["nome"]) or "", key=f"{k}_nome",
                              help="Trocar o nome não muda os itens que já estão com o nome antigo.")
     with c2:
         atual = reg["controle"] if reg["controle"] in acesso.CONTROLES else acesso.USUARIO
-        controle = st.selectbox("CONTROLE", acesso.CONTROLES, index=acesso.CONTROLES.index(atual),
+        controle = st.selectbox("Controle", acesso.CONTROLES, index=acesso.CONTROLES.index(atual),
                                 key=f"{k}_controle")
     confirmar = st.checkbox("Quero retirar esta pessoa do setor", key=f"{k}_confirma")
     b1, b2, _ = st.columns([1.4, 1.4, 3.5])
-    salvar = b1.button("💾 Salvar alterações", type="primary", key=f"{k}_salvar")
-    retirar = b2.button("🗑️ Retirar do setor", key=f"{k}_retirar", disabled=not confirmar)
+    salvar = b1.button("Salvar alterações", type="primary", key=f"{k}_salvar")
+    retirar = b2.button("Retirar do setor", key=f"{k}_retirar", disabled=not confirmar)
 
     if salvar:
         if not texto(nome):

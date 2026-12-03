@@ -42,9 +42,9 @@ def coluna_responsavel(tabela: pd.DataFrame, setor_unico: str | None):
         atuais = {v for v in tabela["responsavel"] if not regras.vazio(v)}
         opcoes = sorted(set(acesso.pessoas_da_area(setor_unico)) | atuais, key=str.casefold)
         return st.column_config.SelectboxColumn(
-            "RESPONSÁVEL", options=opcoes, width="medium",
+            "Responsável", options=opcoes, width="medium",
             help="Pessoas do setor cadastradas na tela Usuários.")
-    return st.column_config.TextColumn("RESPONSÁVEL", width="medium", max_chars=120)
+    return st.column_config.TextColumn("Responsável", width="medium", max_chars=120)
 
 
 def editor(itens: pd.DataFrame, chave: str, usuario: dict, msg: str,
@@ -69,25 +69,25 @@ def editor(itens: pd.DataFrame, chave: str, usuario: dict, msg: str,
         disabled=SO_LEITURA,
         column_config={
             "id": None,
-            "item": st.column_config.NumberColumn("ITEM", format="%d", width="small"),
-            "setor": st.column_config.TextColumn("SETOR", width="small"),
-            "assunto": st.column_config.TextColumn("ASSUNTO", width="small"),
-            "acao": st.column_config.TextColumn("AÇÃO", width="large"),
+            "item": st.column_config.NumberColumn("Item", format="%d", width="small"),
+            "setor": st.column_config.TextColumn("Setor", width="small"),
+            "assunto": st.column_config.TextColumn("Assunto", width="small"),
+            "acao": st.column_config.TextColumn("Ação", width="large"),
             "responsavel": coluna_responsavel(tabela, setor_unico),
-            "data_tratativa": st.column_config.DateColumn("TRATATIVA", format="DD/MM/YYYY"),
+            "data_tratativa": st.column_config.DateColumn("Tratativa", format="DD/MM/YYYY"),
             "data_termino": st.column_config.DateColumn(
-                "TÉRMINO", format="DD/MM/YYYY", help="Sem término, o item vence no prazo da ATA."),
-            "data_conclusao": st.column_config.DateColumn("CONCLUSÃO", format="DD/MM/YYYY"),
+                "Término", format="DD/MM/YYYY", help="Sem término, o item vence no prazo da ATA."),
+            "data_conclusao": st.column_config.DateColumn("Conclusão", format="DD/MM/YYYY"),
             "status": st.column_config.SelectboxColumn(
-                "STATUS", options=regras.STATUS, required=True,
+                "Status", options=regras.STATUS, required=True,
                 help="Trocar o status pede uma evidência (PDF ou foto), anexada embaixo da tabela."),
             "evidencias": st.column_config.NumberColumn(
                 "📎", format="%d", width="small", help="Evidências já enviadas para o item (lista embaixo)."),
             "situacao": st.column_config.TextColumn(
-                "SITUAÇÃO", help="Calculada: Atrasado quando o prazo passou e o item não está "
+                "Situação", help="Calculada: Atrasado quando o prazo passou e o item não está "
                                  "Concluído nem Não se aplica."),
-            "prazo": st.column_config.DateColumn("PRAZO", format="DD/MM/YYYY"),
-            "observacao": st.column_config.TextColumn("OBSERVAÇÃO", width="medium", max_chars=1000),
+            "prazo": st.column_config.DateColumn("Prazo", format="DD/MM/YYYY"),
+            "observacao": st.column_config.TextColumn("Observação", width="medium", max_chars=1000),
         },
     )
     st.caption("Fundo branco = editável. Concluído sem data de conclusão grava a data de hoje; "
@@ -95,7 +95,7 @@ def editor(itens: pd.DataFrame, chave: str, usuario: dict, msg: str,
                "Toda troca de status pede evidência.")
     pendentes = trocas(tabela, editado, base, regras.hoje().date())
     arquivos = campos_evidencia(pendentes, base, f"{chave}_{versao}")
-    if st.button("💾 Salvar", type="primary", key=f"{chave}_salvar_{versao}"):
+    if st.button("Salvar", type="primary", key=f"{chave}_salvar_{versao}"):
         salvar(tabela, editado, base, chave, usuario, msg, arquivos)
     lista_evidencias(base, ev)
 
@@ -222,19 +222,19 @@ def lista_evidencias(base: pd.DataFrame, ev: pd.DataFrame) -> None:
             for caminho, nome in zip_longest(r.arquivos, r.nomes_arquivos):
                 if not caminho:
                     continue
-                linhas.append({
-                    "quando": r.enviado_em, "item": int(item["item"]), "setor": item["setor"],
-                    "troca": f"{r.status_anterior or '—'} → {r.status_novo}",
-                    "quem": texto(r.enviado_por_nome) or r.enviado_por,
-                    "arquivo": nome or Path(caminho).name, "abrir": evidencia.link(r.bucket, caminho),
-                })
-        st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch", column_config={
-            "quando": st.column_config.DatetimeColumn("QUANDO", format="DD/MM/YYYY HH:mm"),
-            "item": st.column_config.NumberColumn("ITEM", format="%d"),
-            "setor": "SETOR", "troca": "TROCA DE STATUS", "quem": "QUEM", "arquivo": "ARQUIVO",
-            "abrir": st.column_config.LinkColumn("ABRIR", display_text="Abrir",
-                                                 help="O link vale 1 hora; depois, recarregue a tela."),
-        })
+                url = evidencia.link(r.bucket, caminho)
+                abrir = (f'<a href="{visual.esc(url)}" target="_blank" rel="noopener">Abrir</a>'
+                         if url else visual.ro("indisponível"))
+                linhas.append([
+                    visual.esc(r.enviado_em.strftime("%d/%m/%Y %H:%M")) if not pd.isna(r.enviado_em) else "",
+                    str(int(item["item"])), visual.esc(item["setor"]),
+                    f"{visual.esc(r.status_anterior) or '—'} → {visual.pill_situacao(r.status_novo)}",
+                    visual.esc(texto(r.enviado_por_nome) or r.enviado_por),
+                    visual.esc(nome or Path(caminho).name), abrir,
+                ])
+        visual.tabela([("Quando", ""), ("Item", "n"), ("Setor", ""), ("Troca de status", ""), ("Quem", ""),
+                       ("Arquivo", "w"), ("", "")], linhas,
+                      nota="O link vale 1 hora; depois, recarregue a tela para gerar outro.")
 
 
 def para_excel(itens: pd.DataFrame) -> pd.DataFrame:

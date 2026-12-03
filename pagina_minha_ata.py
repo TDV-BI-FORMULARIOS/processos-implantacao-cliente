@@ -15,7 +15,7 @@ import regras
 import tabela_ata
 import visual
 from comum import fmt_data, render_msg
-from estilo import bloco_usuario_lateral, cabecalho_tela, linha_cartoes, titulo_secao
+from estilo import bloco_usuario_lateral, linha_cartoes, titulo_secao
 
 MSG = "ma_msg"
 
@@ -28,18 +28,17 @@ def setor_padrao(setores: list) -> int:
 def rotulo(r: pd.Series) -> str:
     partes = [f"{r['cliente']} — {int(r['concluidos'])} de {int(r['itens'])} concluídos"]
     if r["atrasados"]:
-        partes.append(f"🔴 {int(r['atrasados'])} atrasado(s)")
+        partes.append(f"{int(r['atrasados'])} atrasado(s)")
     elif r["terminou"]:
-        partes.append("✅ setor concluído")
+        partes.append("setor concluído")
     return " · ".join(partes)
 
 
 def tela(usuario: dict) -> None:
-    cabecalho_tela("📝 MINHA ATA",
-                   "As linhas do seu setor em cada implantação: responsável, datas, status e observação.",
-                   "minha_ata")
     bloco_usuario_lateral(usuario)
-    visual.injetar_css()
+    visual.cabecalho("Minha ATA",
+                     "Só as linhas do seu setor. Salvar grava as linhas que mudaram. Com tudo Concluído ou "
+                     "Não se aplica, Processos vê o setor como concluído.", key="voltar_minha_ata")
     render_msg(MSG)
     setores = acesso.setores_que_edita()
     if not setores:
@@ -52,7 +51,7 @@ def tela(usuario: dict) -> None:
     itens = itens[itens["implantacao_id"].isin(validas["id"])]
 
     c1, c2 = st.columns([1.2, 2.8])
-    setor = c1.selectbox("SETOR", setores, index=setor_padrao(setores), key="ma_setor",
+    setor = c1.selectbox("Setor", setores, index=setor_padrao(setores), key="ma_setor",
                          disabled=len(setores) == 1)
     do_setor = itens[itens["setor"] == setor]
     # Em operação só fica na lista se o setor ainda tem item em aberto nela
@@ -60,7 +59,7 @@ def tela(usuario: dict) -> None:
     r = r.merge(validas[["id", "cliente", "etapa", "prazo_ata", "data_inicio"]], on="id")
     r = r[(r["etapa"] != regras.EM_OPERACAO) | (r["abertos"] > 0)]
     if r.empty:
-        c2.selectbox("IMPLANTAÇÃO", ["—"], disabled=True, key="ma_imp_vazio")
+        c2.selectbox("Implantação", ["—"], disabled=True, key="ma_imp_vazio")
         st.info(f"Nenhuma implantação em andamento tem itens de {setor}.")
         return
     r = r.sort_values(["terminou", "prazo_ata", "cliente"], na_position="last").reset_index(drop=True)
@@ -77,7 +76,7 @@ def tela(usuario: dict) -> None:
 
     rotulos = {int(x["id"]): rotulo(x) for _, x in r.iterrows()}
     with c2:
-        escolha = st.selectbox("IMPLANTAÇÃO", list(rotulos), format_func=rotulos.get,
+        escolha = st.selectbox("Implantação", list(rotulos), format_func=rotulos.get,
                                key=f"ma_imp_{regras.SETORES_ATA.index(setor)}")
     imp = r[r["id"] == escolha].iloc[0]
     linhas = do_setor[do_setor["implantacao_id"] == escolha]
@@ -86,7 +85,7 @@ def tela(usuario: dict) -> None:
                  f"Etapa: {imp['etapa']} · prazo da ATA {fmt_data(imp['prazo_ata']) or 'não definido'}"
                  + (f" · início da operação {fmt_data(imp['data_inicio'])}" if fmt_data(imp["data_inicio"]) else ""))
     if imp["terminou"]:
-        st.success(f"✅ Setor concluído nesta implantação: as {int(imp['total'])} linhas estão Concluído "
+        st.success(f"Setor concluído nesta implantação: as {int(imp['total'])} linhas estão Concluído "
                    "ou Não se aplica.")
     else:
         st.caption(f"Faltam {int(imp['abertos'])} de {int(imp['total'])} itens.")
@@ -97,14 +96,9 @@ def tela(usuario: dict) -> None:
                       usuario, MSG, setor_unico=setor)
 
     with st.expander(f"Resumo de {setor} em todas as implantações"):
-        st.dataframe(pd.DataFrame({
-            "cliente": r["cliente"], "etapa": r["etapa"], "prazo": r["prazo_ata"],
-            "itens": r["itens"], "concluidos": r["concluidos"], "atrasados": r["atrasados"], "pct": r["pct"],
-        }), hide_index=True, width="stretch", column_config={
-            "cliente": "CLIENTE", "etapa": "ETAPA",
-            "prazo": st.column_config.DateColumn("PRAZO DA ATA", format="DD/MM/YYYY"),
-            "itens": st.column_config.NumberColumn("ITENS", format="%d"),
-            "concluidos": st.column_config.NumberColumn("CONCLUÍDOS", format="%d"),
-            "atrasados": st.column_config.NumberColumn("ATRASADOS", format="%d"),
-            "pct": st.column_config.ProgressColumn("CONCLUÍDO", min_value=0, max_value=100, format="%.0f%%"),
-        })
+        visual.tabela(
+            [("Implantação", ""), ("Etapa", ""), ("Prazo da ATA", ""), ("Itens", "n"), ("Concluídos", "n"),
+             ("Atrasados", "n"), ("Concluído", "")],
+            [[f"<b>{visual.esc(x['cliente'])}</b>", visual.pill_etapa(x["etapa"]), visual.data(x["prazo_ata"]),
+              str(int(x["itens"])), str(int(x["concluidos"])), visual.atrasados(x["atrasados"]),
+              visual.barra(x["pct"])] for x in r.to_dict("records")])

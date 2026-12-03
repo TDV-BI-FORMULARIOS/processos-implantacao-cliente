@@ -9,7 +9,6 @@ Três modos na mesma tela (st.session_state["imp_modo"]):
 Só Planejamento - Processos e o admin geral entram aqui (acesso.e_processos).
 """
 
-import html
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -22,7 +21,7 @@ import regras
 import tabela_ata
 import visual
 from comum import VAZIO, baixar_excel, fmt_data, guardar_msg, mostrar_erros, para_data, render_msg, texto
-from estilo import bloco_usuario_lateral, cabecalho_tela, linha_cartoes, titulo_secao
+from estilo import bloco_usuario_lateral, linha_cartoes, titulo_secao
 
 MSG = "imp_msg"
 FILTRO_ATIVAS, FILTRO_TODAS = "Em andamento", "Todas"
@@ -42,12 +41,9 @@ def agora() -> str:
 
 
 def tela(usuario: dict) -> None:
-    cabecalho_tela("📋 IMPLANTAÇÕES",
-                   "Cadastre o cliente, escolha os responsáveis, monte a ATA e avance as etapas.", "implantacoes")
     bloco_usuario_lateral(usuario)
-    visual.injetar_css()
-    render_msg(MSG)
     if not acesso.e_processos():
+        visual.cabecalho("Implantações", key="voltar_implantacoes")
         st.warning("Esta tela é de Planejamento - Processos e do admin.")
         return
     modo = st.session_state.setdefault("imp_modo", "lista")
@@ -59,6 +55,12 @@ def tela(usuario: dict) -> None:
         lista()
 
 
+def cabecalho_interno(titulo: str, sub: str, key: str) -> None:
+    """Nova implantação e detalhe: o voltar leva para a lista."""
+    visual.cabecalho(titulo, sub, key=key, voltar="Implantações", ao_voltar=ir, args=("lista",))
+    render_msg(MSG)
+
+
 # ---------------------------------------------------------------------
 # Lista
 # ---------------------------------------------------------------------
@@ -67,21 +69,28 @@ def _txt(serie: pd.Series) -> pd.Series:
     return serie.map(lambda v: (texto(v) or "").casefold())
 
 
+COLUNAS_LISTA = [("Cliente", 2.0), ("CIF/FOB", 0.7), ("Início previsto", 2.0), ("Etapa", 2.6),
+                 ("Concluído", 1.7), ("Atrasados", 0.9), ("Prazo da ATA", 1.1), ("Chamado", 0.9)]
+
+
 def lista() -> None:
+    visual.cabecalho("Implantações", "Uma linha por cliente. Clique na linha para abrir a implantação.",
+                     key="voltar_implantacoes")
+    render_msg(MSG)
     imps = dados.implantacoes()
     res = regras.resumo_implantacoes(imps, dados.itens(imps))
 
-    c1, c2, _, c3 = st.columns([1.3, 1.7, 0.4, 1.2], vertical_alignment="bottom")
+    c1, c2, _, c3 = st.columns([1.3, 1.7, 0.6, 1.1], vertical_alignment="bottom")
     with c1:
-        filtro = st.selectbox("ETAPA", [FILTRO_ATIVAS, FILTRO_TODAS] + regras.ETAPAS + [regras.CANCELADA],
+        filtro = st.selectbox("Etapa", [FILTRO_ATIVAS, FILTRO_TODAS] + regras.ETAPAS + [regras.CANCELADA],
                               key="imp_filtro")
     with c2:
-        busca = texto(st.text_input("BUSCAR CLIENTE", key="imp_busca", placeholder="nome, razão social ou CNPJ"))
+        busca = texto(st.text_input("Buscar cliente", key="imp_busca", placeholder="nome, razão social ou CNPJ"))
     with c3:
-        st.button("➕ Nova implantação", type="primary", on_click=ir, args=("nova",), width="stretch",
+        st.button(r"\+ Nova implantação", type="primary", on_click=ir, args=("nova",), width="stretch",
                   key="imp_nova_btn")
     if res.empty:
-        st.info("Nenhuma implantação cadastrada ainda. Clique em ➕ Nova implantação.")
+        st.info("Nenhuma implantação cadastrada ainda. Clique em + Nova implantação.")
         return
 
     ativas = res[~res["etapa"].isin(regras.ENCERRADAS)]
@@ -110,40 +119,37 @@ def lista() -> None:
         st.info("Nenhuma implantação com esses filtros.")
         return
 
-    tabela = pd.DataFrame({
-        "id": res["id"],
-        "cliente": res["cliente"],
-        "tipo": res["tipo_cliente"],
-        "inicio": res["data_inicio"],
-        "faltam": res["dias_para_inicio"].map(lambda d: visual.dias_texto(d)),
-        "etapa": res["etapa"],
-        "na_etapa": res["dias_na_etapa"].map(lambda d: "" if pd.isna(d) else f"{int(d)} dias"),
-        "pct": res["pct"],
-        "atrasados": res["atrasados"],
-        "prazo_ata": res["prazo_ata"],
-        "chamado": res["ticket_movidesk"].map(lambda v: "" if regras.vazio(v) else str(int(v))),
-        "ata": res["montada"].map(lambda m: "montada" if m else "⚠ não montada"),
-    }).reset_index(drop=True)
-    versao = st.session_state.setdefault("imp_lista_v", 0)
-    evento = st.dataframe(
-        tabela, key=f"imp_lista_{versao}", on_select="rerun", selection_mode="single-row",
-        hide_index=True, width="stretch",
-        column_config={
-            "id": None,
-            "cliente": "CLIENTE", "tipo": "CIF/FOB",
-            "inicio": st.column_config.DateColumn("INÍCIO PREVISTO", format="DD/MM/YYYY"),
-            "faltam": "ATÉ O INÍCIO", "etapa": "ETAPA", "na_etapa": "NA ETAPA HÁ",
-            "pct": st.column_config.ProgressColumn("CONCLUÍDO", min_value=0, max_value=100, format="%.0f%%"),
-            "atrasados": st.column_config.NumberColumn("ATRASADOS", format="%d"),
-            "prazo_ata": st.column_config.DateColumn("PRAZO DA ATA", format="DD/MM/YYYY"),
-            "chamado": "CHAMADO", "ata": "ATA",
-        },
-    )
-    st.caption("Clique numa linha para abrir a implantação.")
-    if evento.selection.rows:
-        st.session_state["imp_lista_v"] += 1  # volta para a lista sem a linha marcada
-        ir("detalhe", tabela.iloc[evento.selection.rows[0]]["id"])
-        st.rerun()
+    # Uma linha de st.columns por implantação: o nome é um botão (o HTML puro não
+    # avisa o Streamlit do clique) e o CSS estica o botão sobre a linha toda.
+    pesos = [p for _, p in COLUNAS_LISTA]
+    with st.container(key="imp_tabela", gap=None):
+        with st.container(key="imp_tabela_cab"):
+            for coluna, (rotulo, _) in zip(st.columns(pesos, gap="small"), COLUNAS_LISTA):
+                coluna.markdown(f'<div class="ata-th">{rotulo}</div>', unsafe_allow_html=True)
+        for r in res.to_dict("records"):
+            with st.container(key=f"imp_linha_{int(r['id'])}"):
+                celulas = st.columns(pesos, gap="small", vertical_alignment="center")
+                celulas[0].button(r["cliente"], key=f"imp_abrir_{int(r['id'])}", type="tertiary",
+                                  on_click=ir, args=("detalhe", r["id"]))
+                for coluna, valor in zip(celulas[1:], celulas_lista(r)):
+                    coluna.markdown(f'<div class="ata-td">{valor}</div>', unsafe_allow_html=True)
+    st.markdown('<p class="ata-nota">"Em operação" e "Cancelada" ficam fora do filtro padrão. '
+                "% e atrasados são calculados a partir dos itens.</p>", unsafe_allow_html=True)
+
+
+def celulas_lista(r: dict) -> list:
+    """As células da lista depois do nome do cliente, já em HTML."""
+    na_etapa = "" if pd.isna(r["dias_na_etapa"]) else f"{int(r['dias_na_etapa'])} dia{'s' if r['dias_na_etapa'] != 1 else ''}"
+    montada = bool(r["montada"])
+    return [
+        visual.esc(r["tipo_cliente"]) or visual.ro("—"),
+        visual.data(r["data_inicio"], visual.dias_texto(r["dias_para_inicio"])),
+        visual.pill_etapa(r["etapa"]) + (f' <span class="ata-ro">· {na_etapa}</span>' if na_etapa else ""),
+        visual.barra(r["pct"]) if montada else visual.ro("ATA não montada"),
+        visual.atrasados(r["atrasados"]) if montada else visual.ro("—"),
+        visual.data(r["prazo_ata"]),
+        visual.esc("" if regras.vazio(r["ticket_movidesk"]) else int(r["ticket_movidesk"])) or visual.ro("—"),
+    ]
 
 
 # ---------------------------------------------------------------------
@@ -152,30 +158,30 @@ def lista() -> None:
 
 def campos_cliente(k: str, atual: dict) -> dict:
     c1, c2, c3 = st.columns([1.2, 2, 1.2])
-    cliente = c1.text_input("NOME CURTO *", value=texto(atual.get("cliente")) or "", key=f"{k}_cliente",
+    cliente = c1.text_input("Nome curto *", value=texto(atual.get("cliente")) or "", key=f"{k}_cliente",
                             help="Como o cliente é chamado no dia a dia. Vai em todas as telas e no "
                                  "CLIENTE dos itens.")
-    razao = c2.text_input("RAZÃO SOCIAL", value=texto(atual.get("razao_social")) or "", key=f"{k}_razao")
+    razao = c2.text_input("Razão social", value=texto(atual.get("razao_social")) or "", key=f"{k}_razao")
     cnpj_atual = regras.fmt_cnpj(atual.get("cnpj")) if not regras.vazio(atual.get("cnpj")) else ""
     cnpj = c3.text_input("CNPJ", value=cnpj_atual, key=f"{k}_cnpj", placeholder="só números")
 
     c1, c2, c3, c4 = st.columns(4)
     tipos = ["CIF", "FOB"]
     with c1:
-        tipo = st.radio("TIPO DE CLIENTE *", tipos, horizontal=True, key=f"{k}_tipo",
+        tipo = st.radio("Tipo de cliente *", tipos, horizontal=True, key=f"{k}_tipo",
                         index=tipos.index(atual["tipo_cliente"]) if atual.get("tipo_cliente") in tipos else None)
-    inicio = c2.date_input("INÍCIO PREVISTO DA OPERAÇÃO", value=para_data(atual.get("data_inicio")),
+    inicio = c2.date_input("Início previsto da operação", value=para_data(atual.get("data_inicio")),
                            format="DD/MM/YYYY", key=f"{k}_inicio")
-    prazo = c3.date_input("PRAZO DA ATA *", value=para_data(atual.get("prazo_ata")), format="DD/MM/YYYY",
+    prazo = c3.date_input("Prazo da ATA *", value=para_data(atual.get("prazo_ata")), format="DD/MM/YYYY",
                           key=f"{k}_prazo", help="Item sem data de término vence neste dia (RN-08).")
     ticket_atual = "" if regras.vazio(atual.get("ticket_movidesk")) else str(int(atual["ticket_movidesk"]))
-    ticket = c4.text_input("CHAMADO NO MOVIDESK", value=ticket_atual, key=f"{k}_ticket")
+    ticket = c4.text_input("Chamado no Movidesk", value=ticket_atual, key=f"{k}_ticket")
 
     c1, c2 = st.columns([1, 2])
-    contato = c1.text_input("CONTATO NO CLIENTE", value=texto(atual.get("contato_cliente")) or "",
+    contato = c1.text_input("Contato no cliente", value=texto(atual.get("contato_cliente")) or "",
                             key=f"{k}_contato",
                             help="Quem responde os itens do Cliente. Vai como responsável desses itens.")
-    obs = c2.text_input("OBSERVAÇÃO", value=texto(atual.get("observacao")) or "", key=f"{k}_obs")
+    obs = c2.text_input("Observação", value=texto(atual.get("observacao")) or "", key=f"{k}_obs")
     return {
         "cliente": texto(cliente), "razao_social": texto(razao), "cnpj_txt": cnpj, "tipo_cliente": tipo,
         "data_inicio": inicio, "prazo_ata": prazo, "ticket_txt": ticket,
@@ -215,7 +221,7 @@ def campos_responsaveis(k: str, contagem: dict, atuais: dict) -> dict:
     for i, setor in enumerate(regras.SETORES):
         pessoas = acesso.pessoas_da_area(setor)
         n = contagem.get(setor, 0)
-        rotulo = f"{setor.upper()} · {n} {'ITEM' if n == 1 else 'ITENS'}"
+        rotulo = f"{setor} · {n} {'item' if n == 1 else 'itens'}"
         atual = texto(atuais.get(setor))
         with colunas[i % 3]:
             if not pessoas:
@@ -259,15 +265,19 @@ def montar_ata(imp: dict, responsaveis: dict, usuario: dict) -> tuple:
 
 
 def nova(usuario: dict) -> None:
-    st.button("⬅️ Implantações", on_click=ir, args=("lista",), key="imp_nova_voltar")
     try:
         modelo = regras.carregar_modelo()
     except Exception as erro:
+        cabecalho_interno("Nova implantação", "", key="imp_nova_voltar")
         st.error(f"Não foi possível ler o modelo da ATA: {erro}")
         return
+    cabecalho_interno("Nova implantação",
+                      f"Grava a implantação e monta a ATA com os {len(modelo)} itens do modelo "
+                      f"{visual.esc(regras.MODELO_VERSAO)}, já com o responsável de cada setor.",
+                      key="imp_nova_voltar")
     v = st.session_state.setdefault("imp_nova_v", 0)
     k = f"imp_nova_{v}"
-    titulo_secao("Cliente", f"A ATA é montada com os {len(modelo)} itens do modelo {regras.MODELO_VERSAO}.")
+    titulo_secao("Cliente")
     campos = campos_cliente(k, {})
     titulo_secao("Responsáveis por setor",
                  "As opções são as pessoas de cada setor cadastradas na tela Usuários. O escolhido vira o "
@@ -275,9 +285,9 @@ def nova(usuario: dict) -> None:
                  "contato no cliente.")
     responsaveis = campos_responsaveis(k, regras.itens_por_setor(modelo), {})
 
-    b1, b2, _ = st.columns([1.3, 1.1, 3])
-    montar = b1.button("✅ Criar e montar ATA", type="primary", key=f"{k}_montar")
-    so_salvar = b2.button("Salvar sem montar", key=f"{k}_salvar")
+    with st.container(horizontal=True, gap="small"):
+        montar = st.button("Criar e montar ATA", type="primary", key=f"{k}_montar")
+        so_salvar = st.button("Salvar sem montar", key=f"{k}_salvar")
     if not (montar or so_salvar):
         return
     registro, erros = validar_cliente(campos, dados.implantacoes())
@@ -326,18 +336,18 @@ def botoes_etapa(imp: dict, resumo: pd.Series, usuario: dict) -> None:
             mudar_etapa(imp, volta, usuario)
         return
     proxima, anterior = regras.proxima_etapa(imp["etapa"]), regras.etapa_anterior(imp["etapa"])
-    with st.container(horizontal=True, gap="small"):
+    with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
+        with st.popover("Cancelar implantação"):
+            st.write("A implantação sai das listas de andamento. Os itens ficam guardados e dá para reabrir.")
+            if st.button("Confirmar cancelamento", key=f"imp_cancelar_{rid}"):
+                mudar_etapa(imp, regras.CANCELADA, usuario)
+        if anterior and st.button(f"← Voltar para {anterior}", key=f"imp_voltar_{rid}"):
+            mudar_etapa(imp, anterior, usuario)
         if proxima and st.button(f"Avançar para {proxima} →", type="primary", key=f"imp_avancar_{rid}"):
             extra = ""
             if proxima == regras.EM_OPERACAO and resumo["abertos"]:
                 extra = f" Ainda havia {int(resumo['abertos'])} item(ns) em aberto na ATA."
             mudar_etapa(imp, proxima, usuario, extra)
-        if anterior and st.button(f"↩️ Voltar para {anterior}", key=f"imp_voltar_{rid}"):
-            mudar_etapa(imp, anterior, usuario)
-        with st.popover("Cancelar implantação"):
-            st.write("A implantação sai das listas de andamento. Os itens ficam guardados e dá para reabrir.")
-            if st.button("Confirmar cancelamento", key=f"imp_cancelar_{rid}"):
-                mudar_etapa(imp, regras.CANCELADA, usuario)
 
 
 def bloco_montar(imp: dict, itens: pd.DataFrame, usuario: dict) -> None:
@@ -354,7 +364,7 @@ def bloco_montar(imp: dict, itens: pd.DataFrame, usuario: dict) -> None:
         st.warning(f"Faltam {faltam} itens do modelo nesta ATA.")
     k = f"imp_montar_{imp['id']}"
     responsaveis = campos_responsaveis(k, regras.itens_por_setor(modelo), regras.responsaveis_atuais(itens))
-    if st.button("✅ Montar ATA" if itens.empty else f"✅ Montar os {faltam} itens que faltam",
+    if st.button("Montar ATA" if itens.empty else f"Montar os {faltam} itens que faltam",
                  type="primary", key=f"{k}_btn"):
         responsaveis[regras.CLIENTE] = texto(imp.get("contato_cliente"))
         ok, texto_msg = montar_ata(imp, responsaveis, usuario)
@@ -362,11 +372,29 @@ def bloco_montar(imp: dict, itens: pd.DataFrame, usuario: dict) -> None:
         st.rerun()
 
 
+def linha_do_cliente(imp: dict, resumo: pd.Series) -> str:
+    """Razão social · CNPJ · CIF · início · chamado · prazo · contato (HTML escapado)."""
+    e = visual.esc
+    inicio = ""
+    if not regras.vazio(imp["data_inicio"]):
+        inicio = f"início previsto {e(fmt_data(imp['data_inicio']))} ({e(visual.dias_texto(resumo['dias_para_inicio']))})"
+    partes = [
+        e(texto(imp["razao_social"])),
+        f"CNPJ {e(regras.fmt_cnpj(imp['cnpj']))}" if not regras.vazio(imp["cnpj"]) else None,
+        f"<b>{e(imp['tipo_cliente'])}</b>" if not regras.vazio(imp["tipo_cliente"]) else None,
+        inicio or None,
+        f"chamado {int(imp['ticket_movidesk'])}" if not regras.vazio(imp["ticket_movidesk"]) else None,
+        f"prazo da ATA {e(fmt_data(imp['prazo_ata']))}" if not regras.vazio(imp["prazo_ata"]) else None,
+        f"contato: {e(texto(imp['contato_cliente']))}" if texto(imp["contato_cliente"]) else None,
+    ]
+    return " · ".join(p for p in partes if p)
+
+
 def detalhe(usuario: dict, rid: int) -> None:
-    st.button("⬅️ Implantações", on_click=ir, args=("lista",), key="imp_det_voltar")
     imps = dados.implantacoes()
     linha = imps[imps["id"] == rid]
     if linha.empty:
+        cabecalho_interno("Implantação", "", key="imp_det_voltar")
         st.warning("Implantação não encontrada.")
         return
     imp = linha.iloc[0].to_dict()
@@ -374,20 +402,7 @@ def detalhe(usuario: dict, rid: int) -> None:
     itens = todos[todos["implantacao_id"] == rid]
     resumo = regras.resumo_implantacoes(linha, itens).iloc[0]
 
-    st.markdown(f"### {html.escape(imp['cliente'])}")
-    inicio = ""
-    if not regras.vazio(imp["data_inicio"]):
-        inicio = f"início previsto {fmt_data(imp['data_inicio'])} ({visual.dias_texto(resumo['dias_para_inicio'])})"
-    partes = [
-        texto(imp["razao_social"]),
-        f"CNPJ {regras.fmt_cnpj(imp['cnpj'])}" if not regras.vazio(imp["cnpj"]) else None,
-        f"**{imp['tipo_cliente']}**" if not regras.vazio(imp["tipo_cliente"]) else None,
-        inicio or None,
-        f"chamado {int(imp['ticket_movidesk'])}" if not regras.vazio(imp["ticket_movidesk"]) else None,
-        f"prazo da ATA {fmt_data(imp['prazo_ata'])}" if not regras.vazio(imp["prazo_ata"]) else None,
-        f"contato: {texto(imp['contato_cliente'])}" if texto(imp["contato_cliente"]) else None,
-    ]
-    st.caption(" · ".join(p for p in partes if p))
+    cabecalho_interno(imp["cliente"], linha_do_cliente(imp, resumo), key="imp_det_voltar")
     visual.etapas(imp["etapa"], imp["etapa_desde"], resumo["dias_na_etapa"])
     botoes_etapa(imp, resumo, usuario)
 
@@ -409,10 +424,12 @@ def detalhe(usuario: dict, rid: int) -> None:
         ("Em aberto", f"{int(resumo['abertos'])}", "laranja" if resumo["abertos"] else "verde",
          "não iniciados ou em andamento"),
     ])
-    # Seletor com key (e não st.tabs): depois de Salvar, a tela volta na mesma aba
-    rotulos = {**ABAS, "itens": f"📝 Itens ({len(itens)})"}
-    aba = st.radio("Ver", list(ABAS), format_func=rotulos.get, key=f"imp_aba_{rid}", horizontal=True,
-                   label_visibility="collapsed")
+    # Seletor com key (e não st.tabs): depois de Salvar, a tela volta na mesma aba.
+    # O container com key dá a classe que o CSS usa para desenhar como abas.
+    rotulos = {**ABAS, "itens": f"Itens ({len(itens)})"}
+    with st.container(key=f"ata_abas_{rid}"):
+        aba = st.radio("Ver", list(ABAS), format_func=rotulos.get, key=f"imp_aba_{rid}", horizontal=True,
+                       label_visibility="collapsed")
     if aba == "itens":
         aba_itens(imp, itens, usuario)
     elif aba == "dados":
@@ -421,44 +438,47 @@ def detalhe(usuario: dict, rid: int) -> None:
         aba_setores(imp, itens, usuario)
 
 
-ABAS = {"setores": "📊 Por setor", "itens": "📝 Itens", "dados": "🏢 Dados do cliente"}
+ABAS = {"setores": "Por setor", "itens": "Itens", "dados": "Dados do cliente"}
+
+
+def tabela_setores(r: pd.DataFrame, responsaveis: dict) -> None:
+    """Uma linha por setor: responsável, contagens, % e se terminou."""
+    linhas = []
+    for s in r.to_dict("records"):
+        so_na = not s["itens"] and s["nao_se_aplica"]
+        linhas.append([
+            visual.esc(s["setor"]),
+            visual.esc(responsaveis.get(s["setor"])) or visual.ro("—"),
+            str(int(s["itens"])), str(int(s["concluidos"])), visual.atrasados(s["atrasados"]),
+            str(int(s["nao_se_aplica"])) if s["nao_se_aplica"] else visual.ro("—"),
+            visual.ro("não se aplica") if so_na else visual.barra(s["pct"]),
+            visual.pill("✓ concluído", "ok") if s["terminou"] else visual.ro("—"),
+        ])
+    visual.tabela(
+        [("Setor", ""), ("Responsável", ""), ("Itens", "n"), ("Concluídos", "n"), ("Atrasados", "n"),
+         ("Não se aplica", "n"), ("Concluído", ""), ("Terminou?", "")], linhas,
+        nota='Itens = sem os "Não se aplica". Terminou? = todas as linhas do setor Concluído ou Não se aplica.')
 
 
 def aba_setores(imp: dict, itens: pd.DataFrame, usuario: dict) -> None:
     r = regras.ordenar_setores(regras.resumo(itens, ["setor"]))
     responsaveis = regras.responsaveis_atuais(itens)
-    tabela = pd.DataFrame({
-        "setor": r["setor"],
-        "responsavel": r["setor"].map(lambda s: responsaveis.get(s) or "—"),
-        "itens": r["itens"], "concluidos": r["concluidos"], "atrasados": r["atrasados"],
-        "na": r["nao_se_aplica"], "pct": r["pct"],
-        "terminou": r["terminou"].map(lambda t: "✅ concluído" if t else ""),
-    })
-    st.dataframe(tabela, hide_index=True, width="stretch", column_config={
-        "setor": "SETOR", "responsavel": "RESPONSÁVEL",
-        "itens": st.column_config.NumberColumn("ITENS", format="%d"),
-        "concluidos": st.column_config.NumberColumn("CONCLUÍDOS", format="%d"),
-        "atrasados": st.column_config.NumberColumn("ATRASADOS", format="%d"),
-        "na": st.column_config.NumberColumn("NÃO SE APLICA", format="%d"),
-        "pct": st.column_config.ProgressColumn("CONCLUÍDO", min_value=0, max_value=100, format="%.0f%%"),
-        "terminou": st.column_config.TextColumn(
-            "TERMINOU?", help="Todas as linhas do setor Concluído ou Não se aplica."),
-    })
+    tabela_setores(r, responsaveis)
 
     titulo_secao("Trocar o responsável de um setor", "Troca em todas as linhas do setor nesta implantação.")
     rid = imp["id"]
     c1, c2, c3 = st.columns([1.4, 1.6, 1], vertical_alignment="bottom")
-    setor = c1.selectbox("SETOR", r["setor"].tolist(), key=f"imp_troca_setor_{rid}")
+    setor = c1.selectbox("Setor", r["setor"].tolist(), key=f"imp_troca_setor_{rid}")
     atual = responsaveis.get(setor)
     if setor == regras.CLIENTE:
-        novo = texto(c2.text_input("CONTATO NO CLIENTE", value=atual or "", key=f"imp_troca_txt_{rid}"))
+        novo = texto(c2.text_input("Contato no cliente", value=atual or "", key=f"imp_troca_txt_{rid}"))
     else:
         pessoas = acesso.pessoas_da_area(setor)
         if not pessoas:
-            c2.selectbox("RESPONSÁVEL", [NINGUEM], disabled=True, key=f"imp_troca_vazio_{rid}_{setor}")
+            c2.selectbox("Responsável", [NINGUEM], disabled=True, key=f"imp_troca_vazio_{rid}_{setor}")
             return
         opcoes = [VAZIO] + pessoas
-        escolha = c2.selectbox("RESPONSÁVEL", opcoes, index=opcoes.index(atual) if atual in opcoes else 0,
+        escolha = c2.selectbox("Responsável", opcoes, index=opcoes.index(atual) if atual in opcoes else 0,
                                key=f"imp_troca_pessoa_{rid}_{setor}")
         novo = None if escolha == VAZIO else escolha
     if c3.button("Trocar", key=f"imp_troca_btn_{rid}", width="stretch"):
@@ -477,8 +497,8 @@ def aba_itens(imp: dict, itens: pd.DataFrame, usuario: dict) -> None:
     rid = imp["id"]
     presentes = [s for s in regras.SETORES_ATA if s in set(itens["setor"])]
     c1, c2, _ = st.columns([1.4, 1.2, 2])
-    setor = c1.selectbox("SETOR", [TODOS] + presentes, key=f"imp_itens_setor_{rid}")
-    situacao = c2.selectbox("SITUAÇÃO", SITUACOES, key=f"imp_itens_sit_{rid}")
+    setor = c1.selectbox("Setor", [TODOS] + presentes, key=f"imp_itens_setor_{rid}")
+    situacao = c2.selectbox("Situação", SITUACOES, key=f"imp_itens_sit_{rid}")
     filtrados = itens if setor == TODOS else itens[itens["setor"] == setor]
     if situacao == "Em aberto":
         filtrados = filtrados[filtrados["status"].isin(regras.ABERTOS)]
@@ -498,7 +518,7 @@ def aba_dados(imp: dict, imps: pd.DataFrame, itens: pd.DataFrame, usuario: dict)
     rid = imp["id"]
     v = st.session_state.setdefault(f"imp_dados_v_{rid}", 0)
     campos = campos_cliente(f"imp_dados_{rid}_{v}", imp)
-    if not st.button("💾 Salvar dados do cliente", type="primary", key=f"imp_dados_salvar_{rid}_{v}"):
+    if not st.button("Salvar dados do cliente", type="primary", key=f"imp_dados_salvar_{rid}_{v}"):
         return
     registro, erros = validar_cliente(campos, imps, rid)
     if erros:

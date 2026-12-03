@@ -12,16 +12,15 @@ import regras
 import tabela_ata
 import visual
 from comum import baixar_excel, render_msg
-from estilo import bloco_usuario_lateral, cabecalho_tela, linha_cartoes, titulo_secao
+from estilo import bloco_usuario_lateral, linha_cartoes, titulo_secao
 
 TODOS = "Todos"
 
 
 def tela(usuario: dict) -> None:
-    cabecalho_tela("📊 ACOMPANHAMENTO",
-                   "Como está cada implantação, setor por setor, e o que está atrasado.", "acompanhamento")
     bloco_usuario_lateral(usuario)
-    visual.injetar_css()
+    visual.cabecalho("Acompanhamento", "Onde cada implantação está e quem está segurando.",
+                     key="voltar_acompanhamento")
     render_msg("ac_msg")
 
     imps = dados.implantacoes()
@@ -49,7 +48,7 @@ def tela(usuario: dict) -> None:
          f"de {len(regras.SETORES_ATA)}"),
     ])
 
-    titulo_secao("Cliente × setor", "% concluído de cada setor em cada implantação. Passe o mouse para ver os números.")
+    titulo_secao("Cliente × setor (% concluído)", "Passe o mouse numa célula para ver os números.")
     montadas = res[res["montada"]].sort_values(["prazo_ata", "cliente"], na_position="last")
     if montadas.empty:
         st.info("Nenhuma ATA montada ainda.")
@@ -67,21 +66,20 @@ def tela(usuario: dict) -> None:
 
 def lista_atrasados(atrasados: pd.DataFrame) -> None:
     if atrasados.empty:
-        st.success("Nenhum item atrasado. 🎉")
+        st.success("Nenhum item atrasado.")
         return
     presentes = [s for s in regras.SETORES_ATA if s in set(atrasados["setor"])]
-    setor = st.selectbox("SETOR", [TODOS] + presentes, key="ac_atr_setor")
+    c1, _ = st.columns([1.2, 2.8])
+    setor = c1.selectbox("Setor", [TODOS] + presentes, key="ac_atr_setor")
     linhas = atrasados if setor == TODOS else atrasados[atrasados["setor"] == setor]
     linhas = linhas.sort_values(["dias_atraso", "cliente", "item"], ascending=[False, True, True])
-    st.dataframe(linhas[["cliente", "setor", "item", "acao", "responsavel", "status", "prazo", "dias_atraso"]],
-                 hide_index=True, width="stretch", column_config={
-                     "cliente": "CLIENTE", "setor": "SETOR",
-                     "item": st.column_config.NumberColumn("ITEM", format="%d"),
-                     "acao": st.column_config.TextColumn("AÇÃO", width="large"),
-                     "responsavel": "RESPONSÁVEL", "status": "STATUS",
-                     "prazo": st.column_config.DateColumn("PRAZO", format="DD/MM/YYYY"),
-                     "dias_atraso": st.column_config.NumberColumn("DIAS DE ATRASO", format="%d"),
-                 })
+    visual.tabela(
+        [("Cliente", ""), ("Setor", ""), ("Item", "n"), ("Ação", "w"), ("Responsável", ""), ("Status", ""),
+         ("Prazo", ""), ("Dias de atraso", "n")],
+        [[visual.esc(x["cliente"]), visual.esc(x["setor"]), str(int(x["item"])), visual.esc(x["acao"]),
+          visual.esc(x["responsavel"]) or visual.ro("—"), visual.pill_situacao(x["status"]),
+          visual.data(x["prazo"]), visual.pill(int(x["dias_atraso"]), "atraso")]
+         for x in linhas.to_dict("records")])
     baixar_excel(tabela_ata.para_excel(linhas), tabela_ata.ROTULOS_EXCEL, "ATA_itens_atrasados",
                  key="ac_excel_atrasados", aba="Atrasados")
 
@@ -91,32 +89,30 @@ def por_setor(itens: pd.DataFrame) -> None:
     if r.empty:
         st.info("Nenhum item.")
         return
-    st.dataframe(pd.DataFrame({
-        "setor": r["setor"], "itens": r["itens"], "concluidos": r["concluidos"], "abertos": r["abertos"],
-        "atrasados": r["atrasados"], "na": r["nao_se_aplica"], "pct": r["pct"],
-    }), hide_index=True, width="stretch", column_config={
-        "setor": "SETOR",
-        "itens": st.column_config.NumberColumn("ITENS", format="%d"),
-        "concluidos": st.column_config.NumberColumn("CONCLUÍDOS", format="%d"),
-        "abertos": st.column_config.NumberColumn("EM ABERTO", format="%d"),
-        "atrasados": st.column_config.NumberColumn("ATRASADOS", format="%d"),
-        "na": st.column_config.NumberColumn("NÃO SE APLICA", format="%d"),
-        "pct": st.column_config.ProgressColumn("CONCLUÍDO", min_value=0, max_value=100, format="%.0f%%"),
-    })
+    visual.tabela(
+        [("Setor", ""), ("Itens", "n"), ("Concluídos", "n"), ("Em aberto", "n"), ("Atrasados", "n"),
+         ("Não se aplica", "n"), ("Concluído", "")],
+        [[visual.esc(x["setor"]), str(int(x["itens"])), str(int(x["concluidos"])), str(int(x["abertos"])),
+          visual.atrasados(x["atrasados"]),
+          str(int(x["nao_se_aplica"])) if x["nao_se_aplica"] else visual.ro("—"),
+          visual.barra(x["pct"]) if x["itens"] else visual.ro("não se aplica")]
+         for x in r.to_dict("records")])
 
 
 def por_implantacao(res: pd.DataFrame) -> None:
     r = res.sort_values(["prazo_ata", "cliente"], na_position="last")
-    st.dataframe(pd.DataFrame({
-        "cliente": r["cliente"], "etapa": r["etapa"],
-        "na_etapa": r["dias_na_etapa"].map(lambda d: "" if pd.isna(d) else f"{int(d)} dias"),
-        "inicio": r["data_inicio"], "prazo": r["prazo_ata"],
-        "pct": r["pct"], "atrasados": r["atrasados"], "abertos": r["abertos"],
-    }), hide_index=True, width="stretch", column_config={
-        "cliente": "CLIENTE", "etapa": "ETAPA", "na_etapa": "NA ETAPA HÁ",
-        "inicio": st.column_config.DateColumn("INÍCIO PREVISTO", format="DD/MM/YYYY"),
-        "prazo": st.column_config.DateColumn("PRAZO DA ATA", format="DD/MM/YYYY"),
-        "pct": st.column_config.ProgressColumn("CONCLUÍDO", min_value=0, max_value=100, format="%.0f%%"),
-        "atrasados": st.column_config.NumberColumn("ATRASADOS", format="%d"),
-        "abertos": st.column_config.NumberColumn("EM ABERTO", format="%d"),
-    })
+    linhas = []
+    for x in r.to_dict("records"):
+        na_etapa = "" if pd.isna(x["dias_na_etapa"]) else f"{int(x['dias_na_etapa'])} dias"
+        linhas.append([
+            f"<b>{visual.esc(x['cliente'])}</b>",
+            visual.pill_etapa(x["etapa"]) + (f' <span class="ata-ro">· {na_etapa}</span>' if na_etapa else ""),
+            visual.data(x["data_inicio"], visual.dias_texto(x["dias_para_inicio"])),
+            visual.data(x["prazo_ata"]),
+            visual.barra(x["pct"]) if x["montada"] else visual.ro("ATA não montada"),
+            visual.atrasados(x["atrasados"]) if x["montada"] else visual.ro("—"),
+            str(int(x["abertos"])) if x["montada"] else visual.ro("—"),
+        ])
+    visual.tabela([("Cliente", ""), ("Etapa", ""), ("Início previsto", ""), ("Prazo da ATA", ""),
+                   ("Concluído", ""), ("Atrasados", "n"), ("Em aberto", "n")], linhas,
+                  nota="O tempo de cada etapa já passada não é guardado; só desde quando está na atual.")
