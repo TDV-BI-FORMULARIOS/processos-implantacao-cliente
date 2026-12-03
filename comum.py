@@ -205,35 +205,51 @@ def planilha_excel(df: pd.DataFrame, colunas: dict, aba: str = "Dados") -> bytes
     """A tabela da tela em .xlsx: mesmos títulos de coluna (o column_config do
     st.dataframe), data como data, Sim/Não no lugar de True/False, cabeçalho
     fixo e filtro em cada coluna."""
+    return planilha_abas([(aba, df, colunas)])
+
+
+def planilha_abas(abas: list) -> bytes:
+    """Várias tabelas num .xlsx, uma por aba: abas = [(nome, df, colunas), ...].
+    Cada aba sai como a planilha_excel."""
     from io import BytesIO
 
     from openpyxl import Workbook
+
+    wb = Workbook()
+    wb.remove(wb.active)
+    for aba, df, colunas in abas:
+        _aba_excel(wb.create_sheet(aba[:31]), df, colunas)
+    saida = BytesIO()
+    wb.save(saida)
+    return saida.getvalue()
+
+
+def _rotulo_excel(colunas: dict, coluna) -> str:
+    c = colunas.get(coluna, coluna)
+    return c if isinstance(c, str) else (c.get("label") or coluna)
+
+
+def _celula_excel(v):
+    if v is None or (not isinstance(v, (list, dict)) and pd.isna(v)):
+        return None
+    if isinstance(v, pd.Timestamp):
+        return v.to_pydatetime().date() if v == v.normalize() else v.to_pydatetime()
+    if hasattr(v, "item"):  # numpy → tipo do Python
+        v = v.item()
+    if isinstance(v, bool):
+        return "Sim" if v else "Não"
+    if isinstance(v, time):
+        return v.strftime("%H:%M")
+    return v
+
+
+def _aba_excel(ws, df: pd.DataFrame, colunas: dict) -> None:
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
-    def rotulo(coluna):
-        c = colunas.get(coluna, coluna)
-        return c if isinstance(c, str) else (c.get("label") or coluna)
-
-    def celula(v):
-        if v is None or (not isinstance(v, (list, dict)) and pd.isna(v)):
-            return None
-        if isinstance(v, pd.Timestamp):
-            return v.to_pydatetime().date() if v == v.normalize() else v.to_pydatetime()
-        if hasattr(v, "item"):  # numpy → tipo do Python
-            v = v.item()
-        if isinstance(v, bool):
-            return "Sim" if v else "Não"
-        if isinstance(v, time):
-            return v.strftime("%H:%M")
-        return v
-
-    wb = Workbook()
-    ws = wb.active
-    ws.title = aba[:31]
-    ws.append([rotulo(c) for c in df.columns])
+    ws.append([_rotulo_excel(colunas, c) for c in df.columns])
     for linha in df.itertuples(index=False):
-        ws.append([celula(v) for v in linha])
+        ws.append([_celula_excel(v) for v in linha])
 
     for cel in ws[1]:
         cel.font = Font(bold=True, color="FFFFFF")
@@ -250,10 +266,6 @@ def planilha_excel(df: pd.DataFrame, colunas: dict, aba: str = "Dados") -> bytes
                 cel.number_format = "DD/MM/YYYY"
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
-
-    saida = BytesIO()
-    wb.save(saida)
-    return saida.getvalue()
 
 
 def baixar_excel(df: pd.DataFrame, colunas: dict, arquivo: str, key: str, aba: str = "Dados") -> None:

@@ -111,6 +111,15 @@ CSS = """
 .stApp table.ata-t td.w { white-space:normal; min-width:160px; }
 .stApp table.ata-t a { color:#E4610A; font-weight:600; text-decoration:none; }
 .stApp table.ata-t a:hover { text-decoration:underline; }
+/* tabela comprida: rola por dentro, com o cabeçalho parado; a linha escolhida fica laranja-clara */
+.ata-scroll.alta { overflow-y:auto; }
+.stApp .ata-scroll.alta table.ata-t thead th { position:sticky; top:0; z-index:1; }
+.stApp table.ata-t tr.sel td { background:#FFF4EA; }
+.stApp table.ata-t tr.sel td:first-child { box-shadow:inset 3px 0 0 #E4610A; }
+/* o item escolhido no formulário */
+.ata-item { border:1px solid #ECECEC; border-radius:8px; background:#FAFAFA; padding:12px 14px; margin:2px 0 8px; }
+.ata-item .ata-item-topo { font-size:.78rem; color:#6B7280; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; }
+.ata-item .ata-item-acao { font-size:.95rem; color:#1F2937; font-weight:600; margin:6px 0 0; }
 .ata-ro { color:#6B7280; }
 .ata-pct { display:flex; align-items:center; gap:8px; }
 .ata-bar { height:8px; background:#EEEEEE; border-radius:4px; min-width:80px; flex:1; overflow:hidden; }
@@ -178,10 +187,6 @@ CSS = """
 </style>
 """
 
-ICONE_SITUACAO = {
-    regras.ATRASADO: "🔴", regras.CONCLUIDO: "✅", regras.EM_ANDAMENTO: "🟡",
-    regras.NAO_INICIADO: "⚪", regras.NAO_SE_APLICA: "➖",
-}
 CLASSE_SITUACAO = {
     regras.ATRASADO: "atraso", regras.CONCLUIDO: "ok", regras.EM_ANDAMENTO: "and",
     regras.NAO_INICIADO: "ni", regras.NAO_SE_APLICA: "na",
@@ -260,13 +265,20 @@ def data(valor, junto: str = "") -> str:
     return esc(txt) + (f' <span class="ata-ro">· {esc(junto)}</span>' if junto else "")
 
 
-def tabela(cabeca: list, linhas: list, nota: str = "") -> None:
-    """cabeca = [(rótulo, "n" número à direita, "w" texto longo que quebra, ou "")]; linhas = [[html da célula, ...]]."""
+def tabela(cabeca: list, linhas: list, nota: str = "", destaque: int | None = None,
+           altura: int | None = None) -> None:
+    """cabeca = [(rótulo, "n" número à direita, "w" texto longo que quebra, ou "")]; linhas = [[html da célula, ...]].
+
+    destaque = posição da linha a pintar (a escolhida); altura = px máximos, rolando por dentro.
+    """
     th = "".join(f'<th class="{c}">{esc(r)}</th>' for r, c in cabeca)
     corpo = "".join(
-        "<tr>" + "".join(f'<td class="{c}">{v}</td>' for v, (_r, c) in zip(linha, cabeca)) + "</tr>"
-        for linha in linhas)
-    st.markdown(f'<div class="ata-scroll"><table class="ata-t"><thead><tr>{th}</tr></thead>'
+        ('<tr class="sel">' if i == destaque else "<tr>")
+        + "".join(f'<td class="{c}">{v}</td>' for v, (_r, c) in zip(linha, cabeca)) + "</tr>"
+        for i, linha in enumerate(linhas))
+    caixa = (f'<div class="ata-scroll alta" style="max-height:{int(altura)}px">' if altura
+             else '<div class="ata-scroll">')
+    st.markdown(f'{caixa}<table class="ata-t"><thead><tr>{th}</tr></thead>'
                 f"<tbody>{corpo}</tbody></table></div>"
                 + (f'<p class="ata-nota">{nota}</p>' if nota else ""), unsafe_allow_html=True)
 
@@ -274,16 +286,6 @@ def tabela(cabeca: list, linhas: list, nota: str = "") -> None:
 # ---------------------------------------------------------------------
 # Situação, dias, etapas e matriz
 # ---------------------------------------------------------------------
-
-def rotulo_situacao(situacao, dias_atraso=0) -> str:
-    """Texto da situação na tabela editável (a grade não aceita HTML: vai com ícone)."""
-    if regras.vazio(situacao):
-        return ""
-    texto = f"{ICONE_SITUACAO.get(situacao, '')} {situacao}".strip()
-    if situacao == regras.ATRASADO and dias_atraso:
-        texto += f" · {int(dias_atraso)} d"
-    return texto
-
 
 def dias_texto(dias, futuro="em {n} dias", passado="há {n} dias", hoje="hoje") -> str:
     if regras.vazio(dias):

@@ -37,8 +37,8 @@ def rotulo(r: pd.Series) -> str:
 def tela(usuario: dict) -> None:
     bloco_usuario_lateral(usuario)
     visual.cabecalho("Minha ATA",
-                     "Só as linhas do seu setor. Salvar grava as linhas que mudaram. Com tudo Concluído ou "
-                     "Não se aplica, Processos vê o setor como concluído.", key="voltar_minha_ata")
+                     "Só as linhas do seu setor. Escolha o item, mude o que precisar e salve. Com tudo Concluído "
+                     "ou Não se aplica, Processos vê o setor como concluído.", key="voltar_minha_ata")
     render_msg(MSG)
     setores = acesso.setores_que_edita()
     if not setores:
@@ -89,11 +89,11 @@ def tela(usuario: dict) -> None:
                    "ou Não se aplica.")
     else:
         st.caption(f"Faltam {int(imp['abertos'])} de {int(imp['total'])} itens.")
+    tabela_ata.baixar_ata({"id": escolha, "cliente": imp["cliente"]}, itens, key=f"ma_baixar_{escolha}")
     so_abertos = st.toggle("Mostrar só os itens em aberto", key="ma_so_abertos")
     if so_abertos:
         linhas = linhas[linhas["status"].isin(regras.ABERTOS)]
-    tabela_ata.editor(linhas, f"ma_tab_{escolha}_{regras.SETORES_ATA.index(setor)}_{int(so_abertos)}",
-                      usuario, MSG, setor_unico=setor)
+    tabela_ata.editor(linhas, f"ma_tab_{escolha}_{regras.SETORES_ATA.index(setor)}_{int(so_abertos)}", usuario)
 
     with st.expander(f"Resumo de {setor} em todas as implantações"):
         visual.tabela(

@@ -20,7 +20,7 @@ import dados
 import regras
 import tabela_ata
 import visual
-from comum import VAZIO, baixar_excel, fmt_data, guardar_msg, mostrar_erros, para_data, render_msg, texto
+from comum import VAZIO, fmt_data, guardar_msg, mostrar_erros, para_data, render_msg, texto
 from estilo import bloco_usuario_lateral, linha_cartoes, titulo_secao
 
 MSG = "imp_msg"
@@ -504,11 +504,9 @@ def aba_itens(imp: dict, itens: pd.DataFrame, usuario: dict) -> None:
         filtrados = filtrados[filtrados["status"].isin(regras.ABERTOS)]
     elif situacao != "Todas":
         filtrados = filtrados[filtrados["situacao"] == situacao]
+    tabela_ata.baixar_ata(imp, itens, key=f"imp_excel_{rid}")
     tabela_ata.editor(filtrados, f"imp_itens_{rid}_{SETORES_CHAVE.get(setor, setor)}_{SITUACOES.index(situacao)}",
-                      usuario, MSG, setor_unico=None if setor == TODOS else setor, mostrar_setor=setor == TODOS)
-    nome = regras.so_digitos(str(rid)) + "_" + "".join(c if c.isalnum() else "_" for c in imp["cliente"])
-    baixar_excel(tabela_ata.para_excel(itens.assign(cliente=imp["cliente"])), tabela_ata.ROTULOS_EXCEL,
-                 f"ATA_{nome}", key=f"imp_excel_{rid}", aba="ATA")
+                      usuario, mostrar_setor=setor == TODOS)
 
 
 SETORES_CHAVE = {s: str(i) for i, s in enumerate([TODOS] + regras.SETORES_ATA)}
