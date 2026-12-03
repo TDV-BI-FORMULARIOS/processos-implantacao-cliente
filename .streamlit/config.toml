@@ -1,0 +1,20 @@
+# Tema — mesmo do Metas TDV (paleta laranja).
+#
+# Isto não é enfeite: os widgets do Streamlit (campos, selectbox, calendário,
+# tabela) seguem a preferência de tema do VISITANTE, e o CSS do app não
+# alcança o interior deles. Sem fixar o tema claro aqui, quem usa o Streamlit
+# em modo escuro veria texto claro sobre o fundo claro das telas.
+#
+# Este arquivo precisa estar em .streamlit/config.toml na RAIZ do repositório
+# publicado, ao lado do streamlit_app.py.
+
+[theme]
+base = "light"
+primaryColor = "#E4610A"            # laranja Della Volpe
+backgroundColor = "#FAF7F4"         # creme das telas internas
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#2B2420"
+
+[client]
+# esconde o menu de deploy/rodapé para quem só usa o painel
+toolbarMode = "minimal"

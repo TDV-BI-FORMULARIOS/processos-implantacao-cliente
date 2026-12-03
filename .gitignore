@@ -1,0 +1,7 @@
+.streamlit/secrets.toml
+__pycache__/
+*.pyc
+.venv/
+Modulos/
+# fora do repositório publicado (ficam no rascunho Documentos\App ATA Implantacao)
+testes_locais/

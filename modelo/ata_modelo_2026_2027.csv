@@ -1,0 +1,126 @@
+﻿item;setor;assunto;acao;responsavel_padrao
+1;Comercial;Definições contratuais;Previsão de Inicio da operação;Inserir o nome do Comercial Vendedor
+2;Comercial;Definições contratuais;Condição de pagamento;Inserir o nome do Comercial Vendedor
+3;Comercial;Definições contratuais;Tipo dos Fretes que serão atendidos;Inserir o nome do Comercial Vendedor
+4;Comercial;Definições contratuais;Definir tipos de veículo que serão operacionalizados.;Inserir o nome do Comercial Vendedor
+5;Comercial;Definições contratuais;Definir tipos de modalidade atendida (FCA/EXW);Inserir o nome do Comercial Vendedor
+6;Comercial;Definições contratuais;Existe restrição de idade dos veículos operacionalizados?;Inserir o nome do Comercial Vendedor
+7;Comercial;Definições contratuais;Quando o frete expresso não for atendido, a cobrança sofrerá alterações?;Inserir o nome do Comercial Vendedor
+8;Comercial;Definições contratuais;É permitido a consolidação de cargas fracionadas e lotação em um veiculo menor ou igual ao cobrado para lotação? Ou a carga lotação não pode viajar junto com outras cargas em nenhum cenário?;Inserir o nome do Comercial Vendedor
+9;Comercial;Definições contratuais;Informar as filiais que serão homologadas e que poderão emitir o documento.;Inserir o nome do Comercial Vendedor
+10;Comercial;Definições contratuais;Considerar peso balança ou peso nota?;Inserir o nome do Comercial Vendedor
+11;Comercial;Definições contratuais;Haverá ponto focal no cliente?;Inserir o nome do Comercial Vendedor
+12;Comercial;Definições contratuais;Seguro da mercadoria será de responsabilidade TDV?;Inserir o nome do Comercial Vendedor
+13;Comercial;Definições contratuais;Detalhar memória de cálculo para cobrança do frete peso por tipo de carga.;Inserir o nome do Comercial Vendedor
+14;Comercial;Definições contratuais;Haverá cobrança de ad-valorem? Em quais tipo de carga? Detalhar cálculo.;Inserir o nome do Comercial Vendedor
+15;Comercial;Definições contratuais;Haverá cobrança de gris? Em quais tipo de carga? Detalhar cálculo.;Inserir o nome do Comercial Vendedor
+16;Comercial;Definições contratuais;Haverá cobrança de despacho? Em quais tipo de carga? Detalhar cálculo.;Inserir o nome do Comercial Vendedor
+17;Comercial;Definições contratuais;Haverá cobrança de coleta? Em quais tipo de carga? Detalhar cálculo.;Inserir o nome do Comercial Vendedor
+18;Comercial;Definições contratuais;Haverá outras cobranças dentro do documento de transporte? Em quais tipo de carga? Detalhar cálculo.;Inserir o nome do Comercial Vendedor
+19;Comercial;Definições contratuais;Haverá cobrança de pedágio? Em quais tipos de carga? Detalhar cálculo.;Inserir o nome do Comercial Vendedor
+20;Comercial;Definições contratuais;Validação de km/distância. Enviar tabela para validação.;Inserir o nome do Comercial Vendedor
+21;Comercial;Definições contratuais;Qual será o prazo de atualização da base de km/pedágios e em caso de inclusões, quem será responsavel pela busca/aprovação?;Inserir o nome do Comercial Vendedor
+22;Comercial;Definições contratuais;Existe alguma particiularidade para tabela de KM? Exemplo: KM adicional ou distancia em raio.;Inserir o nome do Comercial Vendedor
+23;Comercial;Definições contratuais;Qual a forma de cobrança de reentrega? Detalhar exemplo de calculo (todas as verbas).;Inserir o nome do Comercial Vendedor
+24;Comercial;Definições contratuais;Como será realizada a cobrança ao cliente em caso de devolução da carga? Detalhar quais valores e taxas serão cobrados, incluindo um exemplo de cálculo que demonstre o custo total da devolução.;Inserir o nome do Comercial Vendedor
+25;Comercial;Definições contratuais;Definir percentual/tabela de quimico.;Inserir o nome do Comercial Vendedor
+26;Comercial;Definições contratuais;Definir percentual/tabela de expresso.;Inserir o nome do Comercial Vendedor
+27;Comercial;Definições contratuais;Exemplo de cálculo quando quimico expresso;Inserir o nome do Comercial Vendedor
+28;Comercial;Definições contratuais;Haverá cobrança de Paletização? Como será infomado ao financeiro?;Inserir o nome do Comercial Vendedor
+29;Comercial;Definições contratuais;Foi negociado cobrança de improdutividade na coleta? Detalhar memória de cálculo.;Inserir o nome do Comercial Vendedor
+30;Comercial;Definições contratuais;Cobrança de estadias será conforme lei.;Inserir o nome do Comercial Vendedor
+31;Comercial;Definições contratuais;Foi negociado cobrança de ajudantes? Detalhar cobrança.;Inserir o nome do Comercial Vendedor
+32;Comercial;Definições contratuais;Foi negociado a retirada de mercadoria em armazém? Detalhar cobrança.;Inserir o nome do Comercial Vendedor
+33;Comercial;Definições contratuais;Para cargas coletas como fracionado, se houver a mudança de carga/prioridade, como sera a cobrança dos fretes realizados?;Inserir o nome do Comercial Vendedor
+34;Comercial;Definições contratuais;Rateio será feito por quantidade de notas;Inserir o nome do Comercial Vendedor
+35;Comercial;Definições contratuais;CT-e será emitido assim que der entrada na nota;Inserir o nome do Comercial Vendedor
+36;Comercial;Definições contratuais;Será disponbilizado um simulador de fretes para o cliente?;Inserir o nome do Comercial Vendedor
+37;Comercial;Definições contratuais;Disponibilizar escopo, contrato, tabela de frete e demais documentações para o time de implantação;Inserir o nome do Comercial Vendedor
+38;Comercial;Prazo de atendimento;Horário de corte para solicitação de coletas fracionadas será no máximo 24 horas (1 dia) antes da data de programação;Inserir o nome do Comercial Vendedor
+39;Comercial;Prazo de atendimento;Horário de corte para as coletas lotação será no máximo 24 horas antes da data de programação;Inserir o nome do Comercial Vendedor
+40;Comercial;Prazo de atendimento;Horário de corte para as coletas expresso será até as 12:00;Inserir o nome do Comercial Vendedor
+41;Comercial;Prazo de atendimento;Prazo de coleta para cargas FRACIONADA;Inserir o nome do Comercial Vendedor
+42;Comercial;Prazo de atendimento;Prazo de coleta para cargas LOTAÇÃO;Inserir o nome do Comercial Vendedor
+43;Comercial;Prazo de atendimento;Prazo de coleta para cargas EXPRESSO;Inserir o nome do Comercial Vendedor
+44;Comercial;Prazo de atendimento;Prazo de entrega para cargas FRACIONADO (inserir a tabela de prazo);Inserir o nome do Comercial Vendedor
+45;Comercial;Prazo de atendimento;Prazo de entrega para cargas LOTAÇÃO (inserir a tabela de prazo);Inserir o nome do Comercial Vendedor
+46;Comercial;Prazo de atendimento;Prazo de entrega para cargas EXPRESSO (inserir a tabela de prazo);Inserir o nome do Comercial Vendedor
+47;Cliente;Financeiro - Cliente;No CTe deverá ser informado o peso como toneladas ou em quilos?;(Inserir o Nome do Cliente)
+48;Cliente;Financeiro - Cliente;Haverá obrigatoriedade de pedido?;(Inserir o Nome do Cliente)
+49;Cliente;Financeiro - Cliente;Quais as informações que devem conter na observação do CT-e/NF-SE de INBOUND e/ou OUTBOUND?;(Inserir o Nome do Cliente)
+50;Cliente;Financeiro - Cliente;Caso seja negociado a cobrança de improdutividade na coleta, a validação para as emissões do documento será tratado caso a caso ou através de medição? A cobrança será através da nota fiscal de serviço?;(Inserir o Nome do Cliente)
+51;Cliente;Financeiro - Cliente;As validações de estadia serão tratadas caso a caso ou por medição? Será cobrada via nota fiscal de serviço ou nota de débito ou complementar?;(Inserir o Nome do Cliente)
+52;Cliente;Financeiro - Cliente;Para os casos em que seja necessário realizar substituição do CT-e, se trataremos com NF-e de anulação ou vai atribuir um evento de desacordo junto a sefaz?;(Inserir o Nome do Cliente)
+53;Cliente;Financeiro - Cliente;Existe alguma particularidade para NFS-e?;(Inserir o Nome do Cliente)
+54;Cliente;Financeiro - Cliente;O envio do comprovante de entrega é obrigatório para pagamento do frete?;(Inserir o Nome do Cliente)
+55;Cliente;Financeiro - Cliente;Haverá necessidade de uploads no portal do cliente? Detalhar processo.;(Inserir o Nome do Cliente)
+56;Cliente;Financeiro - Cliente;É necessário disponibilizar algum relatório com as emissões dos conhecimentos? Ou apenas com o envio do XML e PDF já é possível seguir com o lançamento dos fretes?;(Inserir o Nome do Cliente)
+57;Cliente;Financeiro - Cliente;Em medições/tratativas, qual será a data de corte para envio e o prazo de retorno das partes para trativas e finalizações. Informar responsável pelo retorno (nome, telefone e email);(Inserir o Nome do Cliente)
+58;Cliente;Financeiro - Cliente;Qual será o banco utilizado para pagamento dos fretes.;(Inserir o Nome do Cliente)
+59;Cliente;Financeiro - Cliente;Existe algum portal para extração do relatório de compensados ? Caso negativo, informar o contato (nome, e-mail e telefone) do responsável pelo envio do relatório.;(Inserir o Nome do Cliente)
+60;Cliente;Financeiro - Cliente;Após emissão do CT-e o XML e PDF devem ser enviados para qual e-mail?;(Inserir o Nome do Cliente)
+61;Cliente;Financeiro - Cliente;É necessário especificar criadores de coleta para o tipo de serviço FRACIONADO;(Inserir o Nome do Cliente)
+62;Cliente;Financeiro - Cliente;É necessário especificar criadores de coleta para o tipo de serviço LOTAÇÃO?;(Inserir o Nome do Cliente)
+63;Cliente;Financeiro - Cliente;É necessário especificar criadores de coleta para o tipo de serviço EXPRESSO?;(Inserir o Nome do Cliente)
+64;Cliente;Financeiro - Cliente;É necessário especificar criadores de coleta para o tipo de serviço QUIMICO?;(Inserir o Nome do Cliente)
+65;Cliente;Financeiro - Cliente;Será necessário aprovação na modalidade de serviÇO FRACIONADO?;(Inserir o Nome do Cliente)
+66;Cliente;Financeiro - Cliente;Será necessário aprovação na modalidade de serviço LOTAÇÃO?;(Inserir o Nome do Cliente)
+67;Cliente;Financeiro - Cliente;Será necessário aprovação de coleta na modalidade de Serviço EXPRESSO?;(Inserir o Nome do Cliente)
+68;Cliente;Financeiro - Cliente;Será necessário aprovação de coleta na modalidade de Serviço QUIMICO?;(Inserir o Nome do Cliente)
+69;Cliente;Financeiro - Cliente;Quais os documentos a Della Volpe deverá enviar para homologação das unidades ?;(Inserir o Nome do Cliente)
+70;Cliente;Financeiro - Cliente;Informar (e-mail, telefone) dos responsáveis pelo contrato operacional e financeiro do cliente;(Inserir o Nome do Cliente)
+71;Cliente;Operacional - Cliente;Disponibilizar volumetria.;(Inserir o Nome do Cliente)
+72;Cliente;Operacional - Cliente;Enviar a base de CNPJ's dos fornecedores;(Inserir o Nome do Cliente)
+73;Cliente;Operacional - Cliente;Enviar a base das unidades atendidas.;(Inserir o Nome do Cliente)
+74;Cliente;Operacional - Cliente;Informar base de CNPJ's autorizados como sacado.;(Inserir o Nome do Cliente)
+75;Cliente;Operacional - Cliente;Qual o limite de velocidade para transitar nas unidades?;(Inserir o Nome do Cliente)
+76;Cliente;Operacional - Cliente;Quais EPI's deverá ser utilizado?;(Inserir o Nome do Cliente)
+77;Cliente;Operacional - Cliente;Enviar aos fornecedores a cartilha de acondicionamento da carga e identificação da TDV para que seja realizado as coletas.;(Inserir o Nome do Cliente)
+78;Cliente;Operacional - Cliente;Quais os equipamentos utilizados no almoxarifado para descarga?;(Inserir o Nome do Cliente)
+79;Cliente;Operacional - Cliente;Existe alguma restrição para tipos de veículo em alguma unidade do cliente?;(Inserir o Nome do Cliente)
+80;Cliente;Operacional - Cliente;É permitido realizar coletas que possuam mais de uma nota fiscal com pedidos de compra diferentes?;(Inserir o Nome do Cliente)
+81;Cliente;Operacional - Cliente;Podemos entrar com cargas de outros clientes nas unidades?;(Inserir o Nome do Cliente)
+82;Cliente;Operacional - Cliente;Haverá janelas de recebimento? Qual o horario de recebimeto ?;(Inserir o Nome do Cliente)
+83;Cliente;Operacional - Cliente;Possui algum portal de agendamento para coleta/entrega ?;(Inserir o Nome do Cliente)
+84;Cliente;Operacional - Cliente;Informar os endereços de e-mails que receberão os romaneios a cada viagem.;(Inserir o Nome do Cliente)
+85;Cliente;Operacional - Cliente;A Della Volpe pode criar coletas no momento da entrada da Nota Fiscal (NF) de mercadorias entregues diretamente pelo fornecedor em nosso armazém, mesmo que o CT-e não contenha o número do pedido, exceto quando essa informação estiver indicada na NF?;(Inserir o Nome do Cliente)
+86;Cliente;Operacional - Cliente;Emissão de CT-e um para cada nota;(Inserir o Nome do Cliente)
+87;Cliente;Operacional - Cliente;Informar nome, e-mail e telefone do responsável pela tratativa de recusas.;(Inserir o Nome do Cliente)
+88;Cliente;Operacional - Cliente;Qual será o tempo de tratativa das devoluções? Sugestão: 10 dias.;(Inserir o Nome do Cliente)
+89;Cliente;Operacional - Cliente;Qual é o fluxo de indenização para carga sinistrada?;(Inserir o Nome do Cliente)
+90;Cliente;Operacional - Cliente;Qual é o fluxo de indenização para carga avariada e/ou extraviada?;(Inserir o Nome do Cliente)
+91;Cliente;Operacional - Cliente;Qual é o fluxo de indenização para carga roubada?;(Inserir o Nome do Cliente)
+92;Cliente;Operacional - Cliente;Existe alguma cartilha, orientação ou exigência específica sobre como as cargas devem estar embaladas e organizadas para a realização da entrega?;(Inserir o Nome do Cliente)
+93;Cliente;Operacional - Cliente;Como será realizado a adequação do VPO (Vale Pedágio Obrigatorio)?;(Inserir o Nome do Cliente)
+94;Cliente;Operacional - Cliente;15 dias para tratativas de sinistro, avaria e extravio? 30 dias para tratativas de Roubo ?;(Inserir o Nome do Cliente)
+95;Cliente;Comprovantes - Cliente;O cliente vai ser adepto ao uso da máquininha de comprovações?;(Inserir o Nome do Cliente)
+96;Cliente;Comprovantes - Cliente;Quando forem exigidos comprovantes originais, qual será o prazo e o endereço para envio?;(Inserir o Nome do Cliente)
+97;Cliente;Comprovantes - Cliente;Haverá outras documentações obrigatórias em contrato?;(Inserir o Nome do Cliente)
+98;Cliente;Operacional - Cliente;O cliente possui processo de RNC (Relatorio de Não Conformidade) ? Se sim, detalhar como é enviado o formulário, processo de resposta, prazos.;(Inserir o Nome do Cliente)
+99;Operacional - CRC;Operacional - interno;Foi enviado manual do extranet ao cliente?;Sharon Silva (CRC)
+100;Operacional - CRC;Operacional - interno;Qual será o responsável pelo contrato no CRC ? (nome, e-mail e telefone);Sharon Silva (CRC)
+101;Operacional - CRC;Operacional - interno;Denfir data de realização do workshop junto ao cliente;Sharon Silva (CRC)
+102;Operacional - CRC;Operacional - interno;Enviou os usuários do cliente para o faturamento ?;Sharon Silva (CRC)
+103;Operacional - GGO;Operacional - interno;Qual será o armazém consolidador Della volpe?;Gerente Geral Operacional
+104;Operacional - GGO;Operacional - interno;Quais filiais serão ponto de apoio,Della Volpe?;Gerente Geral Operacional
+105;Operacional - SLA;Operacional - interno;Houve a criação de janela de carregamento ?;Marcos Vinicius
+106;Planejamento - Processos;Planejamento - interno;Elaborar a documentação com as particularidades do cliente;Raquel Oliveira
+107;Planejamento - Processos;Planejamento - interno;Realizar o treinamento com as filiais sobre as particularidades do cliente;Raquel Oliveira
+108;Planejamento - Processos;Planejamento - interno;Informar ao cliente o e-mail para o envio da RNC e que é ralizado as tratativas na TDV;Raquel Oliveira
+109;Planejamento - Custos;Planejamento - interno;Cadastro das rotas para início do contrato no SAP;Vania Saraiva
+110;RH;Administrativo - interno;Contratação dos pontos focais;RH
+111;Segurança do Trabalho;Administrativo - interno;Enviar ao cliente a cartilha com as orientações de acondicionamento das cargas para coleta e entrega, para repasse aos fornecedores.;Segurança do Trabalho
+112;Jurídico - Cadastro;Financeiro - interno;Cadastro das unidades atendidas em contrato origem/destino;Setor de Cadastro
+113;Jurídico - Cadastro;Financeiro - interno;Cadastro das unidades atendidas em contrato tomador do frete;Setor de Cadastro
+114;Jurídico - Cadastro;Financeiro - interno;Cadastrar fornecedores.;Setor de Cadastro
+115;Jurídico - Cadastro;Financeiro - interno;Validação CÓD CLI com a operação;Setor de Cadastro
+116;Pricing;Financeiro - interno;Criação dos tipos de carga, veiculo e particularidades no extranet;Pricing
+117;Pricing;Financeiro - interno;Parametrizar tabelas de rotas em contrato no extranet;Pricing
+118;Pricing;Financeiro - interno;Inclusao da tabela, regras e particularidades no sistema;Pricing
+119;Pricing;Financeiro - interno;Testes de precificação;Pricing
+120;Pricing;Financeiro - interno;Informar número de contrato, grupo econômico, centro de custo e descrição de contrato.;Pricing
+121;Pricing;Financeiro - interno;VBA para inclusão de rotas posterior ao inicio do contrato;Pricing
+122;Faturamento;Financeiro - interno;Validador de fretes;(inserir o nome do colaborador do faturamento)
+123;Faturamento;Financeiro - interno;Bloquear o campo de nº de pedido no FIFO;(inserir o nome do colaborador do faturamento)
+124;Faturamento;Financeiro - interno;Definir responsável pelo contrato no faturamento e informar na ATA;(inserir o nome do colaborador do faturamento)
+125;T.I;Tecnologia da Informação - interno;Parametrizar o Extranet para as coletas serem direcionadas para as filiais mais proximas para atendimento.;(inserir o nome do colaborador do T.I)
