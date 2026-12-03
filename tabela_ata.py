@@ -9,6 +9,9 @@ Troca de status pede evidência (evidencia.py): se o status vai mudar, pela
 escolha ou pelas regras de apoio, aparece o campo de anexo, e o Salvar só
 grava com arquivo. Embaixo ficam as evidências só do item escolhido.
 
+estrutura=True (detalhe da implantação, Processos): o formulário também edita
+Assunto e Ação e tem Retirar item; novo_item acrescenta uma ação à ATA.
+
 baixar_ata: a ATA da implantação em Excel (Andamento por setor, Itens e
 Evidências), só com as linhas que a pessoa pode ver (os setores dela;
 Processos e admin, todos).
@@ -26,14 +29,15 @@ import dados
 import evidencia
 import regras
 import visual
-from comum import VAZIO, XLSX, fmt_data, guardar_msg, mostrar_erros, para_data, planilha_abas, render_msg, texto
+from comum import (VAZIO, XLSX, campo_com_outro, fmt_data, guardar_msg, mostrar_erros, para_data, planilha_abas,
+                   render_msg, texto)
 from estilo import titulo_secao
 
 ROTULOS_EXCEL = {
     "cliente": "CLIENTE", "item": "ITEM", "setor": "SETOR", "assunto": "ASSUNTO", "acao": "AÇÃO",
     "responsavel": "RESPONSÁVEL", "data_tratativa": "DATA TRATATIVA", "data_termino": "DATA TÉRMINO",
     "data_conclusao": "DATA CONCLUSÃO", "status": "STATUS", "situacao": "SITUAÇÃO", "prazo": "PRAZO",
-    "dias_atraso": "DIAS DE ATRASO", "evidencias": "EVIDÊNCIAS", "observacao": "OBSERVAÇÃO",
+    "dias_atraso": "DIAS DE ATRASO", "observacao": "OBSERVAÇÃO",
 }
 ROTULOS_ANDAMENTO = {
     "setor": "SETOR", "responsavel": "RESPONSÁVEL", "total": "LINHAS", "itens": "ITENS (SEM NÃO SE APLICA)",
@@ -51,8 +55,11 @@ ALTURA_TABELA = 430
 # Tela: tabela + formulário do item + evidências do item
 # ---------------------------------------------------------------------
 
-def editor(itens: pd.DataFrame, chave: str, usuario: dict, mostrar_setor: bool = False) -> None:
-    """`itens` = linhas de dados.itens() (já com prazo e situação), já filtradas."""
+def editor(itens: pd.DataFrame, chave: str, usuario: dict, mostrar_setor: bool = False,
+           estrutura: bool = False) -> None:
+    """`itens` = linhas de dados.itens() (já com prazo e situação), já filtradas.
+
+    estrutura = Processos pode mudar Assunto e Ação e retirar o item."""
     if itens.empty:
         st.info("Nenhum item com esses filtros.")
         return
@@ -62,6 +69,10 @@ def editor(itens: pd.DataFrame, chave: str, usuario: dict, mostrar_setor: bool =
     rotulos = {int(r["id"]): rotulo_item(r, mostrar_setor) for r in base.to_dict("records")}
 
     chave_item = f"{chave}_item"
+    # Depois de salvar, volta no mesmo item: se o texto da opção mudou (Ação editada),
+    # o Streamlit recria o seletor, e ele só pode receber o valor antes de ser desenhado.
+    if f"{chave}_manter" in st.session_state:
+        st.session_state[chave_item] = st.session_state.pop(f"{chave}_manter")
     if st.session_state.get(chave_item) not in rotulos:  # filtro mudou: o item saiu da lista
         st.session_state.pop(chave_item, None)
     escolhido = st.session_state.get(chave_item, next(iter(rotulos)))
@@ -71,7 +82,7 @@ def editor(itens: pd.DataFrame, chave: str, usuario: dict, mostrar_setor: bool =
                                 "Trocar o status pede uma evidência (PDF ou foto).")
     rid = st.selectbox("Item", list(rotulos), format_func=rotulos.get, key=chave_item,
                        help="Dá para digitar o número ou parte do texto para achar o item.")
-    formulario(base, int(rid), chave, usuario)
+    formulario(base, int(rid), chave, usuario, int(contagem.get(rid, 0)), estrutura)
     evidencias_do_item(base, ev, int(rid))
 
 
@@ -106,7 +117,8 @@ def tabela_itens(base: pd.DataFrame, contagem: pd.Series, mostrar_setor: bool, e
                        "prazo da ATA. 📎 = evidências enviadas.")
 
 
-def formulario(base: pd.DataFrame, rid: int, chave: str, usuario: dict) -> None:
+def formulario(base: pd.DataFrame, rid: int, chave: str, usuario: dict, n_evidencias: int = 0,
+               estrutura: bool = False) -> None:
     linha = base[base["id"] == rid].iloc[0].to_dict()
     v = st.session_state.setdefault(f"{chave}_v", 0)
     k = f"{chave}_{rid}_{v}"  # versão nova depois de salvar: campos voltam com o que gravou
@@ -120,6 +132,14 @@ def formulario(base: pd.DataFrame, rid: int, chave: str, usuario: dict) -> None:
                 f'<p class="ata-item-acao">{visual.esc(linha["acao"])}</p></div>', unsafe_allow_html=True)
     if not pode:
         st.caption(f"Só leitura: você não preenche o setor {linha['setor']}.")
+    estrutura = estrutura and acesso.e_processos()
+    textos_item = {}
+    if estrutura:
+        c1, c2 = st.columns([1, 3])
+        textos_item["assunto"] = c1.text_input("Assunto", value=texto(linha["assunto"]) or "", key=f"{k}_assunto",
+                                               max_chars=200)
+        textos_item["acao"] = c2.text_area("Ação", value=texto(linha["acao"]) or "", key=f"{k}_acao",
+                                           max_chars=1000, height=68)
 
     status_atual = linha["status"] if linha["status"] in regras.STATUS else regras.NAO_INICIADO
     c1, c2, c3, c4 = st.columns(4)
@@ -141,11 +161,13 @@ def formulario(base: pd.DataFrame, rid: int, chave: str, usuario: dict) -> None:
                                max_chars=1000, disabled=not pode)
 
     novos = {"status": status, "data_tratativa": tratativa, "data_termino": termino,
-             "data_conclusao": conclusao, "responsavel": responsavel, "observacao": observacao}
+             "data_conclusao": conclusao, "responsavel": responsavel, "observacao": observacao, **textos_item}
     dif = {c: regras.normalizar(n) for c, n in novos.items()
            if regras.normalizar(n) != regras.normalizar(linha[c])}
     dia = regras.hoje().date()
     final, erros = regras.aplicar_regras(linha, dif, dia) if dif else ({}, [])
+    if "acao" in dif and not dif["acao"]:
+        erros.append("a ação não pode ficar vazia")
     troca = regras.troca_de_status(linha, final) if dif else None
     avisos = avisos_automaticos(dif, final)
     if avisos:
@@ -160,8 +182,41 @@ def formulario(base: pd.DataFrame, rid: int, chave: str, usuario: dict) -> None:
         anexos = evidencia.campo("Evidência", key=f"{k}_ev") or []
 
     render_msg(msg)
-    if st.button("Salvar item", type="primary", key=f"{k}_salvar", disabled=not pode):
+    with st.container(horizontal=True):
+        salvar = st.button("Salvar item", type="primary", key=f"{k}_salvar", disabled=not pode)
+        if estrutura:
+            botao_retirar(linha, n_evidencias, k, chave)
+    if salvar:
         salvar_item(base, linha, dif, final, erros, troca, anexos, chave, usuario)
+
+
+def botao_retirar(linha: dict, n_evidencias: int, k: str, chave: str) -> None:
+    """Retirar o item da ATA (exclui a linha). Item com evidência não sai: o histórico ficaria sem ele."""
+    n = int(linha["item"])
+    with st.popover("Retirar item"):
+        if n_evidencias:
+            st.caption(f"O item {n} tem {n_evidencias} evidência(s) e não pode ser retirado: o histórico da troca "
+                       "de status ficaria sem o item. Se ele não vale para este cliente, use o status Não se aplica.")
+            return
+        st.caption(f"O item {n} sai desta ATA de vez. Se ele só não vale para este cliente, prefira o status "
+                   "Não se aplica: o item fica registrado e não conta no %.")
+        if st.button(f"Sim, retirar o item {n}", type="primary", key=f"{k}_retirar"):
+            retirar_item(linha, chave)
+
+
+def retirar_item(linha: dict, chave: str) -> None:
+    n, rid = int(linha["item"]), int(linha["id"])
+    if not acesso.e_processos():  # confere de novo na hora de gravar
+        st.error("Só Processos retira item da ATA.")
+        return
+    ev = dados.evidencias()
+    if not ev.empty and (ev["item_id"] == rid).any():
+        st.error(f"O item {n} tem evidência e não pode ser retirado. Use o status Não se aplica.")
+        return
+    ok, resposta = banco.excluir(banco.ITEM, rid)
+    guardar_msg(f"{chave}_msg", "success" if ok else "error",
+                f"Item {n} ({linha['setor']}) retirado da ATA." if ok else f"Item {n} não foi retirado ({resposta}).")
+    st.rerun()
 
 
 def campo_responsavel(linha: dict, k: str, pode: bool):
@@ -215,6 +270,7 @@ def salvar_item(base: pd.DataFrame, linha: dict, dif: dict, final: dict, erros: 
         guardar_msg(f"{chave}_msg", "success", texto_msg)
     if gravados:
         st.session_state[f"{chave}_v"] += 1  # campos novos, com o que foi gravado
+    st.session_state[f"{chave}_manter"] = int(linha["id"])
     st.rerun()
 
 
@@ -273,6 +329,65 @@ def evidencias_do_item(base: pd.DataFrame, ev: pd.DataFrame, rid: int) -> None:
 
 
 # ---------------------------------------------------------------------
+# Acrescentar uma ação à ATA (Processos, no detalhe da implantação)
+# ---------------------------------------------------------------------
+
+def novo_item(imp: dict, itens: pd.DataFrame, usuario: dict, chave_editor: str) -> None:
+    """Expander "Adicionar item à ATA": setor, assunto, ação, responsável e término.
+
+    Entra com o próximo número (maior ITEM da ATA + 1) e status Não iniciado.
+    `itens` = todos os itens desta implantação (sem filtro), para numerar certo.
+    Depois de gravar, o formulário do editor (chave_editor) abre no item novo.
+    """
+    if not acesso.e_processos():
+        return
+    rid = int(imp["id"])
+    v = st.session_state.setdefault(f"novo_item_{rid}_v", 0)
+    k = f"novo_item_{rid}_{v}"
+    proximo = int(itens["item"].max()) + 1 if not itens.empty else 1
+    render_msg(f"novo_item_{rid}_msg")
+    with st.expander(r"\+ Adicionar item à ATA"):  # sem a barra, o "+" vira marcador de lista
+        st.caption(f"Para uma ação que o modelo não tem. Entra como **item {proximo}**, com status Não iniciado, "
+                   "e o setor preenche como os outros.")
+        c1, c2 = st.columns([1, 2])
+        setor = c1.selectbox("Setor *", regras.SETORES_ATA, index=None, placeholder="escolha o setor",
+                             key=f"{k}_setor")
+        assuntos = sorted({texto(a) for a in itens.loc[itens["setor"] == setor, "assunto"] if texto(a)},
+                          key=str.casefold)
+        with c2:
+            assunto = campo_com_outro("Assunto", assuntos, key=f"{k}_assunto",
+                                      ajuda="Os assuntos que o setor já tem nesta ATA, ou OUTRO para digitar.")
+        acao = st.text_area("Ação *", key=f"{k}_acao", max_chars=1000, height=80)
+        c1, c2, _ = st.columns([1.3, 1, 1.2])
+        responsavel = None
+        if setor:
+            padrao = (texto(imp.get("contato_cliente")) if setor == regras.CLIENTE
+                      else regras.responsaveis_atuais(itens).get(setor))
+            with c1:
+                responsavel = campo_responsavel({"setor": setor, "responsavel": padrao},
+                                                f"{k}_{regras.SETORES_ATA.index(setor)}", True)
+        termino = c2.date_input("Data de término", value=None, format="DD/MM/YYYY", key=f"{k}_termino",
+                                help="Sem término, o item vence no prazo da ATA.")
+        if st.button("Adicionar item", type="primary", key=f"{k}_btn"):
+            erros = [e for e, falta in (("escolha o setor", not setor), ("escreva a ação", not texto(acao))) if falta]
+            if erros:
+                mostrar_erros(erros, "Nada foi gravado. Corrija:")
+                return
+            linha = {"implantacao_id": rid, "cliente": imp["cliente"], "item": proximo, "setor": setor,
+                     "assunto": regras.normalizar(assunto), "acao": regras.normalizar(acao),
+                     "responsavel": regras.normalizar(responsavel), "status": regras.NAO_INICIADO,
+                     "data_termino": termino}
+            ok, resposta, criada = banco.inserir_um(banco.ITEM, dados.para_banco(linha))
+            guardar_msg(f"novo_item_{rid}_msg", "success" if ok else "error",
+                        f"Item {proximo} adicionado à ATA ({setor}) e aberto no formulário abaixo." if ok
+                        else f"O item não foi adicionado ({resposta}).")
+            if ok:
+                st.session_state[f"novo_item_{rid}_v"] += 1  # campos limpos
+                st.session_state[f"{chave_editor}_manter"] = int(criada["id"])
+            st.rerun()
+
+
+# ---------------------------------------------------------------------
 # Excel
 # ---------------------------------------------------------------------
 
@@ -318,9 +433,7 @@ def lista_evidencias_excel(itens: pd.DataFrame, ev: pd.DataFrame) -> pd.DataFram
 def planilha_ata(cliente: str, itens: pd.DataFrame, ev: pd.DataFrame) -> bytes:
     """A ATA em .xlsx, com 3 abas: Andamento (por setor), Itens e Evidências.
     `itens` já filtrado pelo acesso (visiveis). Sem Streamlit, para testar."""
-    contagem = ev.groupby("item_id").size() if not ev.empty else pd.Series(dtype=int)
-    linhas = itens.sort_values("item")
-    linhas = linhas.assign(cliente=cliente, evidencias=linhas["id"].map(contagem).fillna(0).astype(int))
+    linhas = itens.sort_values("item").assign(cliente=cliente)
     return planilha_abas([
         ("Andamento", andamento(itens), ROTULOS_ANDAMENTO),
         ("Itens", para_excel(linhas), ROTULOS_EXCEL),

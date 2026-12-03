@@ -351,21 +351,16 @@ def botoes_etapa(imp: dict, resumo: pd.Series, usuario: dict) -> None:
 
 
 def bloco_montar(imp: dict, itens: pd.DataFrame, usuario: dict) -> None:
-    """ATA ainda não montada (ou montada pela metade): escolhe os responsáveis e monta."""
+    """ATA ainda não montada: escolhe os responsáveis e monta."""
     try:
         modelo = regras.carregar_modelo(texto(imp.get("modelo_versao")) or regras.MODELO_VERSAO)
     except Exception as erro:
         st.error(f"Não foi possível ler o modelo da ATA: {erro}")
         return
-    faltam = len(modelo) - len(itens)
-    if itens.empty:
-        st.warning(f"A ATA ainda não foi montada. Escolha os responsáveis e monte os {len(modelo)} itens.")
-    else:
-        st.warning(f"Faltam {faltam} itens do modelo nesta ATA.")
+    st.warning(f"A ATA ainda não foi montada. Escolha os responsáveis e monte os {len(modelo)} itens.")
     k = f"imp_montar_{imp['id']}"
     responsaveis = campos_responsaveis(k, regras.itens_por_setor(modelo), regras.responsaveis_atuais(itens))
-    if st.button("Montar ATA" if itens.empty else f"Montar os {faltam} itens que faltam",
-                 type="primary", key=f"{k}_btn"):
+    if st.button("Montar ATA", type="primary", key=f"{k}_btn"):
         responsaveis[regras.CLIENTE] = texto(imp.get("contato_cliente"))
         ok, texto_msg = montar_ata(imp, responsaveis, usuario)
         guardar_msg(MSG, "success" if ok else "error", texto_msg)
@@ -406,8 +401,9 @@ def detalhe(usuario: dict, rid: int) -> None:
     visual.etapas(imp["etapa"], imp["etapa_desde"], resumo["dias_na_etapa"])
     botoes_etapa(imp, resumo, usuario)
 
-    modelo_n = len(regras.carregar_modelo(texto(imp.get("modelo_versao")) or regras.MODELO_VERSAO))
-    if len(itens) < modelo_n and imp["etapa"] != regras.CANCELADA:
+    # Só ATA vazia: a montagem grava tudo de uma vez, então ATA com itens já foi montada. Contar
+    # "itens que faltam do modelo" traria de volta o item que Processos retirou de propósito.
+    if itens.empty and imp["etapa"] != regras.CANCELADA:
         bloco_montar(imp, itens, usuario)
     if itens.empty:
         titulo_secao("Dados do cliente")
@@ -426,9 +422,10 @@ def detalhe(usuario: dict, rid: int) -> None:
     ])
     # Seletor com key (e não st.tabs): depois de Salvar, a tela volta na mesma aba.
     # O container com key dá a classe que o CSS usa para desenhar como abas.
-    rotulos = {**ABAS, "itens": f"Itens ({len(itens)})"}
+    # Rótulo fixo (sem a contagem de itens): se o texto muda ao adicionar ou retirar item,
+    # o Streamlit recria o seletor e a tela volta para a primeira aba.
     with st.container(key=f"ata_abas_{rid}"):
-        aba = st.radio("Ver", list(ABAS), format_func=rotulos.get, key=f"imp_aba_{rid}", horizontal=True,
+        aba = st.radio("Ver", list(ABAS), format_func=ABAS.get, key=f"imp_aba_{rid}", horizontal=True,
                        label_visibility="collapsed")
     if aba == "itens":
         aba_itens(imp, itens, usuario)
@@ -505,8 +502,9 @@ def aba_itens(imp: dict, itens: pd.DataFrame, usuario: dict) -> None:
     elif situacao != "Todas":
         filtrados = filtrados[filtrados["situacao"] == situacao]
     tabela_ata.baixar_ata(imp, itens, key=f"imp_excel_{rid}")
-    tabela_ata.editor(filtrados, f"imp_itens_{rid}_{SETORES_CHAVE.get(setor, setor)}_{SITUACOES.index(situacao)}",
-                      usuario, mostrar_setor=setor == TODOS)
+    chave = f"imp_itens_{rid}_{SETORES_CHAVE.get(setor, setor)}_{SITUACOES.index(situacao)}"
+    tabela_ata.novo_item(imp, itens, usuario, chave)
+    tabela_ata.editor(filtrados, chave, usuario, mostrar_setor=setor == TODOS, estrutura=True)
 
 
 SETORES_CHAVE = {s: str(i) for i, s in enumerate([TODOS] + regras.SETORES_ATA)}
