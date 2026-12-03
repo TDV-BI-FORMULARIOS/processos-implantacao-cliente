@@ -53,6 +53,9 @@ ABERTOS = {NAO_INICIADO, EM_ANDAMENTO}
 FECHADOS = {CONCLUIDO, NAO_SE_APLICA}
 ATRASADO = "Atrasado"  # calculado, nunca gravado
 
+# Trocar o status para um destes pede evidência (arquivo). Hoje: todos.
+EXIGE_EVIDENCIA = set(STATUS)
+
 EDITAVEIS = ["responsavel", "data_tratativa", "data_termino", "data_conclusao", "status", "observacao"]
 DATAS_ITEM = ["data_tratativa", "data_termino", "data_conclusao"]
 
@@ -310,3 +313,15 @@ def aplicar_regras(atual: dict, dif: dict, dia: date) -> tuple:
     if linha["status"] not in STATUS:
         erros.append(f"status inválido: {linha['status']}")
     return final, erros
+
+
+def troca_de_status(atual: dict, final: dict):
+    """(de, para) se a alteração (já com as regras de apoio) muda o status; senão None.
+
+    Conta também a troca feita pelas regras de apoio (ex.: preencheu a data de
+    conclusão e o item virou Concluído): ela também pede evidência.
+    """
+    de, para = normalizar(atual.get("status")), final.get("status", normalizar(atual.get("status")))
+    if para == de or para not in EXIGE_EVIDENCIA:
+        return None
+    return de, para

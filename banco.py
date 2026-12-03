@@ -20,6 +20,7 @@ import streamlit as st
 IMPLANTACAO = "implantacao_cliente"      # uma linha por cliente (cabeçalho da ATA)
 ITEM = "ata_implantacao_cliente"         # os itens da ATA; colunas em MAIÚSCULAS (dados.py traduz)
 USUARIO = "trein_usuario"                # a mesma do Treinamentos: e-mail × área × controle
+EVIDENCIA = "ata_implantacao_evidencia"  # uma linha por troca de status, com os arquivos (MinIO)
 
 # O PostgREST devolve no máximo 1000 linhas por requisição; acima disso a
 # lista vinha cortada sem aviso. listar() pagina até acabar.

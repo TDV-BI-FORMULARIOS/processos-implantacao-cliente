@@ -3,7 +3,14 @@
 Usada na Minha ATA (as linhas de um setor) e no detalhe da implantação
 (todas as linhas, para Processos). Salvar grava só as linhas que mudaram,
 depois de aplicar as regras de apoio (regras.aplicar_regras).
+
+Troca de status pede evidência (evidencia.py): assim que uma linha muda de
+status na tabela, aparece embaixo um campo de anexo para aquele item, e o
+Salvar só grava quando todo item que mudou de status tem arquivo.
 """
+
+from itertools import zip_longest
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -11,13 +18,15 @@ import streamlit as st
 import acesso
 import banco
 import dados
+import evidencia
 import regras
 import visual
-from comum import guardar_msg, mostrar_erros
+from comum import guardar_msg, mostrar_erros, texto
+from estilo import titulo_secao
 
 ORDEM = ["item", "setor", "assunto", "acao", "responsavel", "data_tratativa", "data_termino",
-         "data_conclusao", "status", "situacao", "prazo", "observacao"]
-SO_LEITURA = ["id", "item", "setor", "assunto", "acao", "situacao", "prazo"]
+         "data_conclusao", "status", "evidencias", "situacao", "prazo", "observacao"]
+SO_LEITURA = ["id", "item", "setor", "assunto", "acao", "evidencias", "situacao", "prazo"]
 
 ROTULOS_EXCEL = {
     "cliente": "CLIENTE", "item": "ITEM", "setor": "SETOR", "assunto": "ASSUNTO", "acao": "AÇÃO",
@@ -45,9 +54,13 @@ def editor(itens: pd.DataFrame, chave: str, usuario: dict, msg: str,
         st.info("Nenhum item com esses filtros.")
         return
     base = itens.reset_index(drop=True)
-    tabela = base[["id"] + [c for c in ORDEM if c != "situacao"]].copy()
+    ev = dados.evidencias()
+    contagem = ev.groupby("item_id").size() if not ev.empty else pd.Series(dtype=int)
+    tabela = base[["id"] + [c for c in ORDEM if c not in ("situacao", "evidencias")]].copy()
     tabela.insert(tabela.columns.get_loc("prazo"), "situacao",
                   [visual.rotulo_situacao(s, d) for s, d in zip(base["situacao"], base["dias_atraso"])])
+    tabela.insert(tabela.columns.get_loc("situacao"), "evidencias",
+                  base["id"].map(contagem).fillna(0).astype(int))
 
     versao = st.session_state.setdefault(f"{chave}_v", 0)
     editado = st.data_editor(
@@ -65,7 +78,11 @@ def editor(itens: pd.DataFrame, chave: str, usuario: dict, msg: str,
             "data_termino": st.column_config.DateColumn(
                 "TÉRMINO", format="DD/MM/YYYY", help="Sem término, o item vence no prazo da ATA."),
             "data_conclusao": st.column_config.DateColumn("CONCLUSÃO", format="DD/MM/YYYY"),
-            "status": st.column_config.SelectboxColumn("STATUS", options=regras.STATUS, required=True),
+            "status": st.column_config.SelectboxColumn(
+                "STATUS", options=regras.STATUS, required=True,
+                help="Trocar o status pede uma evidência (PDF ou foto), anexada embaixo da tabela."),
+            "evidencias": st.column_config.NumberColumn(
+                "📎", format="%d", width="small", help="Evidências já enviadas para o item (lista embaixo)."),
             "situacao": st.column_config.TextColumn(
                 "SITUAÇÃO", help="Calculada: Atrasado quando o prazo passou e o item não está "
                                  "Concluído nem Não se aplica."),
@@ -74,20 +91,62 @@ def editor(itens: pd.DataFrame, chave: str, usuario: dict, msg: str,
         },
     )
     st.caption("Fundo branco = editável. Concluído sem data de conclusão grava a data de hoje; "
-               "data de conclusão preenchida com o status em aberto vira Concluído.")
+               "data de conclusão preenchida com o status em aberto vira Concluído. "
+               "Toda troca de status pede evidência.")
+    pendentes = trocas(tabela, editado, base, regras.hoje().date())
+    arquivos = campos_evidencia(pendentes, base, f"{chave}_{versao}")
     if st.button("💾 Salvar", type="primary", key=f"{chave}_salvar_{versao}"):
-        salvar(tabela, editado, base, chave, usuario, msg)
+        salvar(tabela, editado, base, chave, usuario, msg, arquivos)
+    lista_evidencias(base, ev)
+
+
+def trocas(original: pd.DataFrame, editado: pd.DataFrame, base: pd.DataFrame, dia) -> dict:
+    """{id: (de, para)} dos itens que mudam de status com as edições que estão na tabela agora."""
+    por_id = base.set_index("id")
+    saida = {}
+    for rid, dif in regras.mudancas(original, editado).items():
+        atual = por_id.loc[rid].to_dict()
+        final, _erros = regras.aplicar_regras(atual, dif, dia)
+        troca = regras.troca_de_status(atual, final)
+        if troca:
+            saida[rid] = troca
+    return saida
+
+
+def _md(valor: str) -> str:
+    """Texto do modelo dentro de rótulo (que aceita markdown): R$ e * não viram fórmula nem negrito."""
+    for c in "\\*_$`[]#":
+        valor = valor.replace(c, "\\" + c)
+    return valor
+
+
+def campos_evidencia(pendentes: dict, base: pd.DataFrame, k: str) -> dict:
+    """Um campo de anexo por item que mudou de status. Devolve {id: [arquivos]}."""
+    if not pendentes:
+        return {}
+    por_id = base.set_index("id")
+    titulo_secao("📎 Evidência da troca de status",
+                 f"{len(pendentes)} item(ns) mudaram de status. Anexe pelo menos um arquivo (PDF ou foto) "
+                 "para cada um; sem isso o Salvar não grava.")
+    arquivos = {}
+    for rid, (de, para) in pendentes.items():
+        linha = por_id.loc[rid]
+        acao = texto(linha["acao"]) or ""
+        acao = acao[:80] + ("…" if len(acao) > 80 else "")
+        rotulo = f"**Item {int(linha['item'])}** · {de or '—'} → **{para}** · {_md(acao)}"
+        arquivos[rid] = evidencia.campo(rotulo, key=f"{k}_ev_{rid}") or []
+    return arquivos
 
 
 def salvar(original: pd.DataFrame, editado: pd.DataFrame, base: pd.DataFrame, chave: str,
-           usuario: dict, msg: str) -> None:
+           usuario: dict, msg: str, arquivos: dict) -> None:
     alteracoes = regras.mudancas(original, editado)
     if not alteracoes:
         st.info("Nada mudou na tabela.")
         return
     dia = regras.hoje().date()
     por_id = base.set_index("id")
-    finais, erros, automaticas = {}, [], 0
+    finais, trocas_, erros, automaticas = {}, {}, [], 0
     for rid, dif in alteracoes.items():
         linha = por_id.loc[rid]
         if not acesso.pode_editar(linha["setor"]):  # confere de novo na hora de gravar
@@ -95,27 +154,87 @@ def salvar(original: pd.DataFrame, editado: pd.DataFrame, base: pd.DataFrame, ch
             continue
         final, problemas = regras.aplicar_regras(linha.to_dict(), dif, dia)
         erros += [f"Item {linha['item']}: {p}." for p in problemas]
+        troca = regras.troca_de_status(linha.to_dict(), final)
+        if troca:
+            anexos = arquivos.get(rid) or []
+            if not anexos:
+                erros.append(f"Item {linha['item']}: anexe a evidência da troca de status "
+                             f"({troca[0] or '—'} → {troca[1]}).")
+            erros += [f"Item {linha['item']}: {p}." for p in evidencia.problemas(anexos)]
+            trocas_[rid] = troca
         automaticas += final != dif
         finais[rid] = final
     if erros:
         mostrar_erros(erros, "Nada foi gravado. Corrija:")
         return
 
-    falhas = []
-    for rid, final in finais.items():
-        ok, resposta = banco.atualizar(banco.ITEM, rid, dados.para_banco(final))
-        if not ok:
-            falhas.append(f"Item {por_id.loc[rid, 'item']}: {resposta}")
-    gravados = len(finais) - len(falhas)
-    texto = f"{gravados} item(ns) gravado(s)."
+    gravados, com_evidencia, falhas = gravar(base, finais, trocas_, arquivos, usuario)
+    texto_msg = f"{gravados} item(ns) gravado(s)" + (f", {com_evidencia} com evidência." if trocas_ else ".")
     if automaticas:
-        texto += f" Em {automaticas}, a data de conclusão ou o status foi ajustado pelas regras de apoio."
+        texto_msg += f" Em {automaticas}, a data de conclusão ou o status foi ajustado pelas regras de apoio."
     if falhas:
-        guardar_msg(msg, "error", texto + " Não gravaram: " + " · ".join(falhas))
+        guardar_msg(msg, "error", texto_msg + " Não gravaram: " + " · ".join(falhas))
     else:
-        guardar_msg(msg, "success", texto)
+        guardar_msg(msg, "success", texto_msg)
     st.session_state[f"{chave}_v"] += 1  # tabela nova, sem as edições pendentes
     st.rerun()
+
+
+def gravar(base: pd.DataFrame, finais: dict, trocas_: dict, arquivos: dict, usuario: dict) -> tuple:
+    """Grava item por item: primeiro a evidência (arquivos + linha), depois o item.
+
+    Se o item não gravar, a evidência daquele item é desfeita (linha e arquivos).
+    Devolve (itens gravados, quantos deles com evidência, [falhas]). Sem Streamlit, para testar.
+    """
+    por_id = base.set_index("id")
+    gravados, com_evidencia, falhas = 0, 0, []
+    for rid, final in finais.items():
+        linha = {**por_id.loc[rid].to_dict(), "id": rid}
+        desfazer = None
+        if rid in trocas_:
+            de, para = trocas_[rid]
+            ok, resposta, desfazer = evidencia.registrar(linha, de, para, arquivos[rid], usuario)
+            if not ok:
+                falhas.append(f"Item {linha['item']}: evidência não gravou, item não alterado ({resposta})")
+                continue
+        ok, resposta = banco.atualizar(banco.ITEM, rid, dados.para_banco(final))
+        if not ok:
+            if desfazer:
+                desfazer()
+            falhas.append(f"Item {linha['item']}: {resposta}")
+            continue
+        gravados += 1
+        com_evidencia += rid in trocas_
+    return gravados, com_evidencia, falhas
+
+
+def lista_evidencias(base: pd.DataFrame, ev: pd.DataFrame) -> None:
+    """As evidências já enviadas para os itens da tabela, com link para abrir cada arquivo."""
+    ev = ev[ev["item_id"].isin(base["id"])] if not ev.empty else ev
+    with st.expander(f"📎 Evidências enviadas ({len(ev)})"):
+        if ev.empty:
+            st.caption("Nenhuma evidência para os itens desta tabela.")
+            return
+        por_id = base.set_index("id")
+        linhas = []
+        for r in ev.itertuples():
+            item = por_id.loc[r.item_id]
+            for caminho, nome in zip_longest(r.arquivos, r.nomes_arquivos):
+                if not caminho:
+                    continue
+                linhas.append({
+                    "quando": r.enviado_em, "item": int(item["item"]), "setor": item["setor"],
+                    "troca": f"{r.status_anterior or '—'} → {r.status_novo}",
+                    "quem": texto(r.enviado_por_nome) or r.enviado_por,
+                    "arquivo": nome or Path(caminho).name, "abrir": evidencia.link(r.bucket, caminho),
+                })
+        st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch", column_config={
+            "quando": st.column_config.DatetimeColumn("QUANDO", format="DD/MM/YYYY HH:mm"),
+            "item": st.column_config.NumberColumn("ITEM", format="%d"),
+            "setor": "SETOR", "troca": "TROCA DE STATUS", "quem": "QUEM", "arquivo": "ARQUIVO",
+            "abrir": st.column_config.LinkColumn("ABRIR", display_text="Abrir",
+                                                 help="O link vale 1 hora; depois, recarregue a tela."),
+        })
 
 
 def para_excel(itens: pd.DataFrame) -> pd.DataFrame:

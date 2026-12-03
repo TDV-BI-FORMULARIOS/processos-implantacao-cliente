@@ -72,6 +72,27 @@ def itens(implantacoes_df: pd.DataFrame | None = None) -> pd.DataFrame:
     return regras.enriquecer(df, impl)
 
 
+COLUNAS_EVIDENCIA = ["id", "item_id", "implantacao_id", "bucket", "status_anterior", "status_novo", "arquivos",
+                     "nomes_arquivos", "enviado_em", "enviado_por", "enviado_por_nome"]
+
+
+def evidencias() -> pd.DataFrame:
+    """As trocas de status com evidência, mais recentes primeiro. enviado_em já em horário de Brasília."""
+    df = banco.listar(banco.EVIDENCIA)
+    df = garantir_colunas(df, COLUNAS_EVIDENCIA) if not df.empty else pd.DataFrame(columns=COLUNAS_EVIDENCIA)
+    df = df[COLUNAS_EVIDENCIA].copy()
+    if df.empty:
+        return df
+    df["id"] = df["id"].astype(int)
+    df["item_id"] = df["item_id"].astype(int)
+    df["implantacao_id"] = df["implantacao_id"].astype(int)
+    df["enviado_em"] = (pd.to_datetime(df["enviado_em"], utc=True, errors="coerce")
+                        .dt.tz_convert("America/Sao_Paulo").dt.tz_localize(None))
+    for coluna in ("arquivos", "nomes_arquivos"):
+        df[coluna] = df[coluna].map(lambda v: list(v) if isinstance(v, (list, tuple)) else [])
+    return df.sort_values("enviado_em", ascending=False).reset_index(drop=True)
+
+
 def implantacao(implantacao_id: int) -> dict | None:
     df = implantacoes()
     linha = df[df["id"] == int(implantacao_id)]

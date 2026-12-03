@@ -18,3 +18,7 @@ textColor = "#2B2420"
 [client]
 # esconde o menu de deploy/rodapé para quem só usa o painel
 toolbarMode = "minimal"
+
+[server]
+# evidência da troca de status: até 20 MB por arquivo (o mesmo LIMITE_MB do evidencia.py)
+maxUploadSize = 20
