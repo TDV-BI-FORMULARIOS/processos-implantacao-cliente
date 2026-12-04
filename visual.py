@@ -90,7 +90,9 @@ CSS = """
 [class*="st-key-ata_abas"] [role="radiogroup"] { gap:18px !important; border-bottom:1px solid #ECECEC; width:100%; }
 [class*="st-key-ata_abas"] [role="radiogroup"] label { padding:7px 0 5px !important; margin:0 !important;
                                       border-bottom:2px solid transparent; cursor:pointer; }
-[class*="st-key-ata_abas"] [role="radiogroup"] label > div:first-of-type { display:none !important; }
+/* esconde só a bolinha do rádio: o bloco sem o texto. Não usar "primeiro div do label": no
+   Streamlit 1.5x novo (o do Cloud) o primeiro div guarda a bolinha E o texto, e as abas somem. */
+[class*="st-key-ata_abas"] [role="radiogroup"] label div:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])):not([data-testid="stMarkdownContainer"] *) { display:none !important; }
 [class*="st-key-ata_abas"] [role="radiogroup"] label p { font-size:.92rem !important; font-weight:600 !important;
                                         color:#6B7280 !important; }
 [class*="st-key-ata_abas"] [role="radiogroup"] label:has(input:checked) { border-bottom-color:#E4610A; }
